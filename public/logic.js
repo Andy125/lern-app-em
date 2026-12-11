@@ -506,10 +506,12 @@
       }
       case "frage-wahl":
         Object.assign(t, { art: "wahl", frage: k.frage, optionen: optionenMit(r, k.antwort, k.falsch, Math.min(4, k.falsch.length + 1)), loesung: k.antwort });
+        if (k.karte) t.fig = Object.assign({ welt: k.id }, k.karte);
         t.erklaerung = t.erklaerung || "Richtig ist: " + k.antwort;
         break;
       case "frage-schreiben":
         Object.assign(t, { art: "schreiben", frage: k.frage, loesung: k.antwort, auch: k.auch || [], andere: alleBegriffe(fach).filter((b) => b !== k.antwort).concat(k.falsch), streng: !!k.streng, anfang: k.antwort.replace(ARTIKEL, "").charAt(0) });
+        if (k.karte) t.fig = Object.assign({ welt: k.id }, k.karte);
         t.erklaerung = t.erklaerung || "Richtig ist: " + k.antwort;
         break;
       case "zahl":
@@ -594,14 +596,14 @@
         if (m.tipp) t.tipp = t.tipp || m.tipp;
         if (m.merk) t.merk = m.merk;
         if (modus === "welt-tippen") {
-          Object.assign(t, { art: "tippen", frage: "Tippe auf: " + m.begriff, fig: { welt: k.id, markiert: null, tippen: true, ziele }, loesung: m.nr });
+          Object.assign(t, { art: "tippen", frage: "Tippe auf: " + m.begriff, fig: { welt: k.id, karte: k.karte, ausschnitt: k.ausschnitt, markiert: null, tippen: true, ziele }, loesung: m.nr });
           t.erklaerung = t.erklaerung || "Hier liegt " + m.begriff + ", grün markiert.";
         } else if (modus === "welt-wahl") {
           const andere = k.gebiete.filter((x) => x !== m).map((x) => x.begriff);
-          Object.assign(t, { art: "wahl", frage: k.frage || "Wie heißt das markierte Gebiet?", fig: { welt: k.id, markiert: m.nr, ziele }, optionen: optionenMit(r, m.begriff, andere, 4), loesung: m.begriff });
+          Object.assign(t, { art: "wahl", frage: k.frage || "Wie heißt das markierte Gebiet?", fig: { welt: k.id, karte: k.karte, ausschnitt: k.ausschnitt, markiert: m.nr, ziele }, optionen: optionenMit(r, m.begriff, andere, 4), loesung: m.begriff });
           t.erklaerung = t.erklaerung || "Markiert ist " + m.begriff + ".";
         } else {
-          Object.assign(t, { art: "schreiben", frage: k.frageSchreiben || "Schreibe den Namen des markierten Gebiets.", fig: { welt: k.id, markiert: m.nr, ziele }, loesung: m.begriff, auch: m.auch || [], andere: alleBegriffe(fach).filter((b) => b !== m.begriff), anfang: m.begriff.replace(ARTIKEL, "").charAt(0) });
+          Object.assign(t, { art: "schreiben", frage: k.frageSchreiben || "Schreibe den Namen des markierten Gebiets.", fig: { welt: k.id, karte: k.karte, ausschnitt: k.ausschnitt, markiert: m.nr, ziele }, loesung: m.begriff, auch: m.auch || [], andere: alleBegriffe(fach).filter((b) => b !== m.begriff), anfang: m.begriff.replace(ARTIKEL, "").charAt(0) });
           t.erklaerung = t.erklaerung || "Markiert ist " + m.begriff + ".";
         }
         break;
@@ -952,7 +954,8 @@
       muenzen: 0,
       punkte: 0, // XP
       tokens: 0, // Spiel-Tokens für die Spielhalle
-      spiele: { run: { best: 0, runden: 0 }, sprung: { best: 0, runden: 0 }, kart: { best: 0, runden: 0, siege: 0 }, bloecke: { best: 0, runden: 0 } }, // bloecke: altes Spiel, bleibt für alte Stände
+      freispiele: 0, // für geschaffte Zusatzaufgaben: sofort spielen, ohne Token und ohne Tageslimit
+      spiele: { run: { best: 0, runden: 0 }, sprung: { best: 0, runden: 0 }, kart: { best: 0, runden: 0, siege: 0 }, tauchen: { best: 0, runden: 0, entdeckt: [] }, bloecke: { best: 0, runden: 0 } }, // bloecke: altes Spiel, bleibt für alte Stände
       theme: "nacht",
       gefuettert: 0,
       besitz: [], // gekaufte Dinge (Zubehör und Zimmer)
@@ -985,7 +988,10 @@
     s.muenzen = Math.floor(zahl(raw.muenzen, 0, 0));
     s.punkte = Math.floor(zahl(raw.punkte, 0, 0));
     s.tokens = Math.floor(zahl(raw.tokens, 0, 0, 99));
-    if (istObj(raw.spiele)) for (const a of ["run", "sprung", "kart", "bloecke"]) if (istObj(raw.spiele[a])) { s.spiele[a] = { best: Math.floor(zahl(raw.spiele[a].best, 0, 0)), runden: Math.floor(zahl(raw.spiele[a].runden, 0, 0)) }; if (a === "kart") s.spiele.kart.siege = Math.floor(zahl(raw.spiele.kart.siege, 0, 0)); }
+    s.freispiele = Math.floor(zahl(raw.freispiele, 0, 0, 20));
+    if (istObj(raw.spiele)) for (const a of ["run", "sprung", "kart", "tauchen", "bloecke"]) if (istObj(raw.spiele[a])) { s.spiele[a] = { best: Math.floor(zahl(raw.spiele[a].best, 0, 0)), runden: Math.floor(zahl(raw.spiele[a].runden, 0, 0)) }; if (a === "kart") s.spiele.kart.siege = Math.floor(zahl(raw.spiele.kart.siege, 0, 0)); }
+    // Tauchen: entdeckte Meerestiere (Kennungen aus tauchen.js), ohne Doppelte
+    s.spiele.tauchen.entdeckt = istObj(raw.spiele) && istObj(raw.spiele.tauchen) && Array.isArray(raw.spiele.tauchen.entdeckt) ? [...new Set(raw.spiele.tauchen.entdeckt.filter((x) => typeof x === "string" && /^[a-z]{2,20}$/.test(x)))].slice(0, 60) : [];
     if (typeof raw.theme === "string" && THEMES.some((t) => t.id === raw.theme)) s.theme = raw.theme;
     s.gefuettert = Math.floor(zahl(raw.gefuettert, 0, 0));
     if (Array.isArray(raw.besitz)) s.besitz = [...new Set(raw.besitz.filter((x) => typeof x === "string"))];
@@ -1348,6 +1354,9 @@
   const tokenNoetig = (n) => Math.ceil(n * LOHN.tokenQuote);
   function spielStart(s, art, heute) {
     const t = s.tage[heute] || (s.tage[heute] = { sek: 0, aufgaben: 0, richtig: 0, etappen: 0, mission: false, spiele: 0 });
+    if (!s.einst.spieleProTag) return { ok: false, grund: "aus" };
+    // Freispiel aus einer Zusatzaufgabe: zählt nicht fürs Tageslimit
+    if (s.freispiele > 0) { s.freispiele--; s.spiele[art].runden++; return { ok: true, frei: true }; }
     if (s.tokens < 1) return { ok: false, grund: "tokens" };
     if ((t.spiele || 0) >= s.einst.spieleProTag) return { ok: false, grund: "limit" };
     s.tokens--; t.spiele = (t.spiele || 0) + 1; s.spiele[art].runden++;
