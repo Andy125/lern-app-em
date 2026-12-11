@@ -524,3 +524,21 @@ body.ruhig *, body.ruhig *::before, body.ruhig *::after { animation: none !impor
 .spiel-kart .steuerung button { width: 120px; height: 68px; font-size: 30px; }
 .spiel-kart .steuerung .item-knopf { width: 110px; font-size: 18px; font-weight: 800; background: #ffd166; color: #3a2a00; border-color: #e0a800; }
 @media (max-width: 560px) { .spiel-kart .steuerung button { width: 92px; } .spiel-kart .steuerung .item-knopf { width: 84px; } }
+
+/* Zusatzaufgaben, Freispiele, Tauchen */
+.zusatz { background: var(--lila-hell); border: 1.5px solid var(--lila); border-radius: 22px; padding: 14px 18px; display: flex; align-items: center; justify-content: space-between; gap: 14px; flex-wrap: wrap; }
+.zusatz h2 { margin: 0 0 4px; }
+.zusatz p { margin: 0; color: var(--text); font-size: 16px; }
+.freispiel-chip { font-size: 14px; background: var(--gut-hell); color: var(--gut); border-radius: 10px; padding: 3px 8px; vertical-align: middle; }
+.freispiel-text { color: var(--gut); font-weight: 700; }
+.thema-karte.zusatz-thema { border-color: var(--lila); }
+.tauch-platz { display: flex; justify-content: center; }
+.tauch-platz canvas { display: block; border-radius: 18px; touch-action: none; box-shadow: var(--schatten); }
+.album { display: grid; grid-template-columns: repeat(auto-fill, minmax(220px, 1fr)); gap: 10px; }
+.album-karte { background: var(--flaeche); border-radius: 16px; padding: 12px 14px; display: flex; flex-direction: column; gap: 2px; }
+.album-karte p { margin: 6px 0 0; font-size: 15px; }
+.album-karte.offen { opacity: .55; }
+.album-bild { width: 100%; max-width: 180px; aspect-ratio: 3 / 2; height: auto; border-radius: 12px; margin-bottom: 6px; }
+.album-punkt { width: 34px; height: 34px; border-radius: 50%; display: inline-flex; align-items: center; justify-content: center; font-weight: 800; background: var(--flaeche2); margin-bottom: 4px; }
+.weltkarte .karte-text.stadt { fill: #7a1f14; font-weight: 600; }
+@supports not (aspect-ratio: 1 / 1) { .zusatz > * + *, .album-karte > * + * { margin-top: 6px; } .album > * { margin: 0 10px 10px 0; } }

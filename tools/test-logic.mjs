@@ -33,7 +33,13 @@ for (const fach of FAECHER) {
         const W = ctxWelt();
         ok(Array.isArray(k.gebiete) && k.gebiete.length >= 3, `${K}: mind. 3 Gebiete`);
         ok(new Set(k.gebiete.map((m) => m.nr)).size === k.gebiete.length && new Set(k.gebiete.map((m) => L.norm(m.begriff))).size === k.gebiete.length, `${K}: Nummern und Namen eindeutig`);
-        for (const m of k.gebiete) ok(W && W.land.concat(W.wasser).some((g) => g.nr === m.nr && g.d.length > 50), `${K}: Gebiet ${m.nr} (${m.begriff}) ist auf der Karte`);
+        const gebiete = k.karte === "europa" ? (ctx.LN_EUROPA ? ctx.LN_EUROPA.laender : []) : W ? W.land.concat(W.wasser) : [];
+        for (const m of k.gebiete) ok(gebiete.some((g) => g.nr === m.nr && (g.d.length > 20 || g.klein)), `${K}: Gebiet ${m.nr} (${m.begriff}) ist auf der Karte`);
+        if (k.karte === "europa") for (const m of k.gebiete) { const g = gebiete.find((x) => x.nr === m.nr); ok(g && L.norm(g.name) === L.norm(m.begriff), `${K}: Kartenname passt zu ${m.begriff}`); }
+      }
+      if (k.typ === "frage" && k.karte) {
+        const g = ctx.LN_EUROPA && ctx.LN_EUROPA.laender.find((x) => x.nr === k.karte.markiert);
+        ok(g && k.frage.includes(g.name) && L.norm(g.stadt) === L.norm(k.antwort), `${K}: Karte zeigt das gefragte Land und seine Hauptstadt`);
       }
       if (k.typ === "frage") {
         ok(k.frage && k.antwort && Array.isArray(k.falsch) && k.falsch.length >= 2, `${K}: Frage, Antwort, mind. 2 falsche`);
@@ -92,7 +98,7 @@ for (const fach of FAECHER) {
   for (const th of fach.themen) for (const fo of th.erklaerung || []) {
     const E = `${F}/${th.id}/Erklärung «${fo.titel}»`;
     ok(fo.titel && (fo.text || fo.bild || fo.rechnung || fo.check), `${E}: Titel und Inhalt`);
-    if (fo.bild) ok(/^<svg viewBox="0 0 \d+ \d+"/.test(fo.bild) && !/NaN|undefined/.test(fo.bild), `${E}: Bild ist ein gültiges SVG`);
+    if (fo.bild) ok(/^<svg viewBox="-?[\d.]+ -?[\d.]+ [\d.]+ [\d.]+"/.test(fo.bild) && !/NaN|undefined/.test(fo.bild), `${E}: Bild ist ein gültiges SVG`);
     if (fo.rechnung) { const D = L.divSchritte(fo.rechnung.a, fo.rechnung.b); ok(fo.rechnung.bis === "alles" || (fo.rechnung.bis >= 0 && fo.rechnung.bis < L.divAblauf(D).length), `${E}: Beispielrechnung bis zu einem gültigen Schritt`); }
     if (fo.check) ok(fo.check.frage && fo.check.antwort && fo.check.falsch.length >= 2 && !fo.check.falsch.includes(fo.check.antwort), `${E}: Check mit einer richtigen und mind. zwei falschen Antworten`);
     ok(!/[\u2013\u2014]/.test(JSON.stringify(fo).replace(/<svg[^]*?<\/svg>/g, "")), `${E}: keine langen Gedankenstriche`);
@@ -512,6 +518,15 @@ for (const roh of [null, undefined, "kaputt", 42, [], { muenzen: "abc" }, { fort
   const alt = L.migrate({ spiele: { run: { best: 50, runden: 3 }, bloecke: { best: 900, runden: 4 } } });
   ok(alt.spiele.bloecke.best === 900 && alt.spiele.run.best === 50 && alt.spiele.sprung.runden === 0, "alter Stand: Rekorde bleiben, neues Spiel startet bei 0");
   ok(L.spielStart(Object.assign(L.defaults(), { tokens: 1 }), "sprung", H).ok, "Sky Jump kostet wie Run einen Token");
+  // Freispiel aus Zusatzaufgaben: geht auch ohne Token und über das Tageslimit hinaus, aber nicht bei ausgeschalteter Spielhalle
+  const fs = Object.assign(L.defaults(), { tokens: 0, freispiele: 2 }); fs.einst.spieleProTag = 1; fs.tage[H] = { sek: 0, aufgaben: 0, richtig: 0, etappen: 0, mission: false, spiele: 1 };
+  ok(L.spielStart(fs, "tauchen", H).frei && L.spielStart(fs, "run", H).frei && fs.freispiele === 0 && fs.tage[H].spiele === 1 && fs.spiele.tauchen.runden === 1, "Freispiele: ohne Token, ohne Tageslimit");
+  ok(L.spielStart(fs, "run", H).grund === "tokens", "danach wieder Token nötig");
+  const aus = Object.assign(L.defaults(), { freispiele: 3 }); aus.einst.spieleProTag = 0;
+  ok(L.spielStart(aus, "run", H).grund === "aus" && aus.freispiele === 3, "Spielhalle aus: auch kein Freispiel");
+  const mt = L.migrate({ freispiele: 50, spiele: { tauchen: { best: 300, runden: 2, entdeckt: ["clownfisch", "clownfisch", "<b>", 5, "oktopus"] } } });
+  ok(mt.freispiele === 20 && mt.spiele.tauchen.best === 300 && mt.spiele.tauchen.entdeckt.join() === "clownfisch,oktopus", "Tauchen und Freispiele werden bereinigt");
+  ok(L.migrate({}).spiele.tauchen.entdeckt.length === 0 && L.migrate({}).freispiele === 0, "alter Stand ohne Tauchen startet leer");
   // Erklärungen: XP einmal je Thema
   const e = L.defaults();
   ok(L.erklaerungGeschafft(e, "mathe/combo", H) && e.punkte === L.LOHN.punkteErklaerung && !L.erklaerungGeschafft(e, "mathe/combo", H) && e.punkte === L.LOHN.punkteErklaerung, "Erklärung: XP nur beim ersten Mal");

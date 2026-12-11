@@ -16,7 +16,7 @@ export function ladeLogik() {
   const ctx = { console, Math, Date, JSON, Object, Array, String, Number, Set, Map, isNaN, isFinite };
   ctx.window = ctx; ctx.globalThis = ctx;
   vm.createContext(ctx);
-  const dateien = skripteAusIndex().filter((f) => f === "logic.js" || f === "weltkarte.js" || f === "karte.js" || /^inhalte-.*\.js$/.test(f));
+  const dateien = skripteAusIndex().filter((f) => f === "logic.js" || f === "weltkarte.js" || f === "europakarte.js" || f === "karte.js" || /^inhalte-.*\.js$/.test(f));
   for (const f of dateien) vm.runInContext(fs.readFileSync(path.join(PUBLIC, f), "utf8"), ctx, { filename: f });
   return { L: ctx.LN, FAECHER: ctx.LN_FAECHER || [], dateien, ctx };
 }

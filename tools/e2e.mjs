@@ -112,7 +112,7 @@ ok((await page.locator(".etappe-punkt.fertig").count()) === 3, "drei Haken bei d
 {
   const tk = (await stand(page)).tokens;
   await page.click(".arcade [data-act=spielhalle]");
-  ok((await ansicht(page)) === "spielhalle" && (await page.locator("[data-act=spiel-start]").count()) === 3, "Spielhalle mit drei Spielen");
+  ok((await ansicht(page)) === "spielhalle" && (await page.locator("[data-act=spiel-start]").count()) === 4, "Spielhalle mit vier Spielen");
   await foto("08c-spielhalle");
   await page.click("[data-act=spiel-start][data-arg=run]");
   ok((await ansicht(page)) === "spiel" && (await stand(page)).tokens === tk - 1, "Spielen kostet einen Token");
@@ -173,6 +173,28 @@ ok((await page.locator(".etappe-punkt.fertig").count()) === 3, "drei Haken bei d
   ok((await page.textContent(".spiel-ende")).includes("Sieg! Platz 1.") && (await stand(page)).spiele.kart.siege === 1, "Turbo Kart: Sieg gezählt");
   ok((await stand(page)).spiele.kart.best > 1000, "Turbo Kart: Rekord gespeichert");
   await page.click(".spiel-ende [data-act=spielhalle]");
+  // Tiefsee-Abenteuer: zum Finger schwimmen, Tier entdecken, Album
+  await page.evaluate(() => { window.__LN.stand().tokens++; window.__LN.speichern(); });
+  await page.click("[data-act=spiel-start][data-arg=tauchen]");
+  await page.waitForTimeout(300);
+  const z0 = await page.evaluate(() => { const z = window.__LN.spiel().zustand(); return { x: z.x, y: z.y }; });
+  const box = await page.locator("canvas.spielfeld").boundingBox();
+  await page.mouse.move(box.x + box.width * 0.9, box.y + box.height * 0.8); await page.mouse.down();
+  await page.waitForTimeout(700); await page.mouse.up();
+  const z1 = await page.evaluate(() => { const z = window.__LN.spiel().zustand(); return { x: z.x, y: z.y }; });
+  ok(z1.x > z0.x + 40 && z1.y > z0.y + 20, "Tauchen: Finger halten, die Figur schwimmt dorthin");
+  await page.evaluate(() => { const z = window.__LN.spiel().zustand(); const t = z.tiere.find((x) => x.art === "seepferdchen"); t.tempo = 0; z.x = t.x; z.y = t.y; });
+  await page.waitForTimeout(250);
+  ok((await stand(page)).spiele.tauchen.entdeckt.includes("seepferdchen"), "Tauchen: entdecktes Tier wird sofort gespeichert");
+  await foto("08h-tauchen");
+  await page.evaluate(() => { window.__LN.spiel().zustand().luft = 0.01; });
+  await page.waitForSelector(".spiel-ende");
+  ok((await page.textContent(".spiel-ende")).includes("Seepferdchen") && (await page.textContent(".spiel-ende")).includes("Luft"), "Tauchen: Ergebnis nennt das neue Tier und den Grund");
+  await page.click(".spiel-ende [data-act=spielhalle]");
+  await page.click("[data-act=album]");
+  ok((await page.locator(".album-karte").count()) === 13 && (await page.locator(".album-karte:not(.offen)").count()) >= 1 && (await page.textContent("main")).includes("Bauchtasche"), "Meeres-Album mit Fakt zum entdeckten Tier");
+  await foto("08i-album");
+  await page.click("[data-act=spielhalle]");
   // Tageslimit
   await page.evaluate(() => { const s = window.__LN.stand(); s.tokens = 5; s.einst.spieleProTag = 3; window.__LN.speichern(); });
   await heim(); await page.click(".arcade [data-act=spielhalle]");
@@ -181,6 +203,13 @@ ok((await page.locator(".etappe-punkt.fertig").count()) === 3, "drei Haken bei d
   await page.evaluate(() => { const s = window.__LN.stand(); s.einst.spieleProTag = 5; s.tokens = 0; window.__LN.speichern(); });
   await heim(); await page.click(".arcade [data-act=spielhalle]");
   ok(await page.locator("[data-act=spiel-start][data-arg=run]").isDisabled(), "ohne Tokens kein Spiel");
+  // Freispiel geht trotzdem, ohne Token und am Limit vorbei
+  await page.evaluate(() => { const s = window.__LN.stand(); s.freispiele = 1; window.__LN.speichern(); });
+  await heim(); await page.click(".arcade [data-act=spielhalle]");
+  ok(!(await page.locator("[data-act=spiel-start][data-arg=run]").isDisabled()) && (await page.textContent("main")).includes("Freispiel"), "mit Freispiel ist die Spielhalle offen");
+  await page.click("[data-act=spiel-start][data-arg=run]");
+  ok((await ansicht(page)) === "spiel" && (await stand(page)).freispiele === 0 && (await stand(page)).tokens === 0, "Freispiel verbraucht, kein Token nötig");
+  await page.click("[data-act=spiel-abbrechen]"); await page.click(".spiel-ende [data-act=spielhalle]");
   await heim();
 }
 
@@ -536,6 +565,35 @@ ok(wt, "Aufgabe «Tippe auf ein Meer» kam dran");
 if ((await ansicht(page)) === "runde") await page.click("[data-act=pause-runde]");
 await levelUpZu(page);
 if (await page.locator("[data-act=heim]").count()) await heim();
+// Zusatzaufgabe Europa: Startseite zeigt sie, Runde schaffen, sofort ein Freispiel
+ok((await page.locator(".zusatz").count()) === 1 && (await page.textContent(".zusatz")).includes("Europa"), "Startseite zeigt die Zusatzaufgabe Europa");
+await page.click("[data-act=zusatz]");
+ok((await page.locator(".thema-karte.zusatz-thema").count()) === 6, "sechs Europa-Regionen als Zusatzaufgaben");
+await page.click("[data-act=thema][data-arg=eu-mitte]");
+if (await page.locator("[data-act=erkl]").count()) {
+  await page.click("[data-act=erkl]");
+  ok((await page.locator("svg.europakarte").count()) === 1 && (await page.textContent(".europakarte")).includes("Bern"), "Erklärung: Europakarte mit Ländern und Hauptstädten");
+  await foto("22-europa-erklaerung");
+  await page.click("[data-act=erkl-weiter]");
+  ok((await page.textContent("main")).includes("Bären"), "Eselsbrücken: Bern und der Bär");
+  await page.click("[data-act=erkl-fertig]");
+}
+if (await page.locator("[data-act=etappe-los]").count()) await page.click("[data-act=etappe-los]");
+const fs0 = (await stand(page)).freispiele;
+let eu = 0, euKarte = false;
+while ((await ansicht(page)) === "runde" && eu < 20) {
+  const t = await aufgabe(page);
+  if (t.fig && t.fig.karte === "europa") { euKarte = true; if (eu < 3) await foto("23-europa-aufgabe-" + eu); }
+  await loese(page); eu++;
+  if (await page.locator("[data-act=weiter]").count()) await page.click("[data-act=weiter]");
+}
+ok(euKarte && (await page.locator("svg.europakarte").count()) === 0, "Europa-Aufgaben mit Karte");
+await levelUpZu(page);
+ok((await ansicht(page)) === "runde-ende" && (await stand(page)).freispiele === fs0 + 1 && (await page.textContent("main")).includes("Jetzt spielen"), "Zusatzaufgabe geschafft: sofort ein Freispiel");
+await foto("24-europa-freispiel");
+await page.click("[data-act=spielhalle]");
+ok((await ansicht(page)) === "spielhalle" && !(await page.locator("[data-act=spiel-start][data-arg=tauchen]").isDisabled()), "Freispiel führt direkt in die Spielhalle");
+await heim();
 await page.click("[data-act=probe-start]");
 await page.click("[data-act=probe-los]");
 let ep = 0;

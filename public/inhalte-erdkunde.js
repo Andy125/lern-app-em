@@ -19,6 +19,87 @@
       `<text x="${b === "O" ? x + 26 : b === "W" ? x - 26 : x + 38}" y="${y}" text-anchor="${b === "W" ? "end" : "start"}" font-family="Sora, system-ui, sans-serif" font-size="17" fill="#c95b26">${w}</text>`).join("") +
     `</svg>`;
 
+
+  // ================= Zusatzaufgabe: Europa, Länder und Hauptstädte =================
+  // Nummern wie in europakarte.js. lage: wo das Land liegt (Tipp), merk: Eselsbrücke für die Hauptstadt.
+  const EU = [
+    { r: "mitte", nr: 101, land: "Deutschland", stadt: "Berlin", lage: "Mitten in Europa. Hier wohnst du!", merk: "In Berlin beißt du in einen Berliner. Vorsicht, Marmelade spritzt! Lustig: In Berlin selbst heißt das Gebäck «Pfannkuchen»." },
+    { r: "mitte", nr: 102, land: "Österreich", stadt: "Wien", lage: "Südöstlich von Deutschland, mit vielen Alpen.", merk: "Wien wie Wiener Würstchen! Sie sind nach Wien benannt. Und in Wien heißen sie ausgerechnet «Frankfurter»." },
+    { r: "mitte", nr: 103, land: "Schweiz", stadt: "Bern", lage: "Südlich von Deutschland, voller Berge und Seen.", merk: "Bern hat den Bären: Er steht im Wappen der Stadt, und im Bärenpark an der Aare wohnen echte Bären. Bär, Bern, brummt gern!" },
+    { r: "mitte", nr: 104, land: "Liechtenstein", stadt: "Vaduz", lage: "Winzig klein zwischen der Schweiz und Österreich.", merk: "Vaduz klingt wie «Fahr du!». Liechtenstein ist nur etwa 25 Kilometer lang, mit dem Fahrrad bist du schnell einmal durch." },
+    { r: "mitte", nr: 105, land: "Polen", stadt: "Warschau", lage: "Östlich von Deutschland, an der Ostsee.", merk: "Im Wappen von Warschau ist eine Meerjungfrau mit Schwert. Sie ruft: «Wahr! Schau!» Warschau." },
+    { r: "mitte", nr: 106, land: "Tschechien", stadt: "Prag", lage: "Östlich von Deutschland, unter Polen.", merk: "Tschechien klingt wie Niesen: «Hatschechien!» Danach fragst du: «Prag mir mal ein Taschentuch?» In Prag steht eine der größten Burgen der Welt." },
+    { r: "mitte", nr: 107, land: "Slowakei", stadt: "Bratislava", lage: "Östlich von Österreich, unter Polen.", merk: "Bratislava: Stell dir eine Bratwurst mit Lava-Senf vor. So scharf! Die Stadt liegt direkt an der Grenze zu Österreich und Ungarn." },
+    { r: "mitte", nr: 108, land: "Ungarn", stadt: "Budapest", lage: "Südöstlich von Österreich, die Donau fließt mitten hindurch.", merk: "Budapest waren früher zwei Städte: Buda und Pest, links und rechts der Donau. Ungarn bauen eine Bude in Budapest." },
+    { r: "west", nr: 111, land: "Frankreich", stadt: "Paris", lage: "Westlich von Deutschland, ein großes Land mit fast sechs Ecken.", merk: "Paris hat den Eiffelturm. Stell dir vor, {hund} steht ganz oben und bellt: «Wuff, Paris!»" },
+    { r: "west", nr: 112, land: "Belgien", stadt: "Brüssel", lage: "Klein, zwischen Frankreich, den Niederlanden und Deutschland.", merk: "Rosenkohl heißt auf Englisch «Brussels sprouts», Brüsseler Sprossen! Belgien: Waffeln, Pommes und Rosenkohl aus Brüssel." },
+    { r: "west", nr: 113, land: "Niederlande", stadt: "Amsterdam", landAuch: ["Holland"], lage: "Nordwestlich von Deutschland, flach und am Meer.", merk: "Amsterdam heißt so, weil der Fluss Amstel mit einem Damm gestaut wurde: Amstel plus Damm. Am Damm wohnen, Amsterdam!" },
+    { r: "west", nr: 114, land: "Luxemburg", stadt: "Luxemburg", lage: "Ganz klein zwischen Belgien, Frankreich und Deutschland.", merk: "Faulenzer-Land: Land und Hauptstadt heißen gleich! Stell dir eine Luxus-Burg vor." },
+    { r: "west", nr: 115, land: "Vereinigtes Königreich", stadt: "London", landAuch: ["Großbritannien", "England"], lage: "Die große Insel nordwestlich von Frankreich.", merk: "In London steht der Turm mit der Glocke Big Ben. Sie bimmelt: «Lon-don, Lon-don!»" },
+    { r: "west", nr: 116, land: "Irland", stadt: "Dublin", lage: "Die kleinere Insel ganz im Westen.", merk: "Irland ist so grün, dass es «die grüne Insel» heißt. Ein Kobold zwinkert dir zu: «Du blinzelst ja!» Du-blin." },
+    { r: "west", nr: 117, land: "Monaco", stadt: "Monaco", lage: "Ein Mini-Land an der Küste von Südfrankreich, am Mittelmeer.", merk: "Land und Stadt heißen gleich. Monaco ist das zweitkleinste Land der Welt, kleiner als manche Freizeitparks." },
+    { r: "nord", nr: 121, land: "Dänemark", stadt: "Kopenhagen", lage: "Direkt nördlich von Deutschland.", merk: "LEGO kommt aus Dänemark! Bau dir einen Kopf an einen Haken: Kopenhagen. Am Hafen sitzt die kleine Meerjungfrau." },
+    { r: "nord", nr: 122, land: "Norwegen", stadt: "Oslo", lage: "Im Westen der großen Halbinsel im Norden, mit langer Küste.", merk: "Oslo: «Oh, Schnee! Los!» In Oslo steht eine riesige Skisprungschanze, der Holmenkollen." },
+    { r: "nord", nr: 123, land: "Schweden", stadt: "Stockholm", lage: "In der Mitte der großen Halbinsel im Norden.", merk: "Ruf {hund3} zu: «Hol den Stock!» Stock-holm!" },
+    { r: "nord", nr: 124, land: "Finnland", stadt: "Helsinki", lage: "Ganz oben rechts, östlich von Schweden.", merk: "Im Sommer ist es in Helsinki fast die ganze Nacht hell: Hell-sinki! In Finnland gibt es rund drei Millionen Saunen." },
+    { r: "nord", nr: 125, land: "Island", stadt: "Reykjavík", stadtAuch: ["Reykjavik"], lage: "Die einsame Insel weit oben im Atlantik.", merk: "Reykjavík heißt «Rauchbucht», wegen der dampfenden heißen Quellen. Sprich «Reik-ja-wik»: Rauch, ja, wie Kakao!" },
+    { r: "nord", nr: 126, land: "Estland", stadt: "Tallinn", lage: "Das oberste der drei kleinen Länder an der Ostsee.", merk: "In Estland ist alles toll: Tall-inn! Die drei von oben: Estland, Lettland, Litauen. E, L, L wie «Esel lieben Lakritz»." },
+    { r: "nord", nr: 127, land: "Lettland", stadt: "Riga", lage: "Das mittlere der drei kleinen Länder an der Ostsee.", merk: "Lettland klingt wie «letzter»: Der letzte Riegel liegt in Riga!" },
+    { r: "nord", nr: 128, land: "Litauen", stadt: "Vilnius", lage: "Das unterste der drei kleinen Länder an der Ostsee.", merk: "Lila Tauben fliegen viel: Li-tauen, Viel-nius!" },
+    { r: "sued", nr: 131, land: "Spanien", stadt: "Madrid", lage: "Das große Land auf der Halbinsel ganz im Südwesten.", merk: "Madrid liegt fast genau in der Mitte von Spanien. «Mama, drück mich!» Ma-drid." },
+    { r: "sued", nr: 132, land: "Portugal", stadt: "Lissabon", lage: "Der schmale Streifen am Atlantik, links neben Spanien.", merk: "In Lissabon gibt es kleine Puddingtörtchen. Lies ein Bonbon-Rezept: Lissa-bon!" },
+    { r: "sued", nr: 133, land: "Andorra", stadt: "Andorra la Vella", lage: "Winzig in den Bergen zwischen Spanien und Frankreich.", merk: "Fast wie das Land, nur mit «la Vella» hinten dran. Das heißt «die Alte»: Andorra, die Alte." },
+    { r: "sued", nr: 134, land: "Italien", stadt: "Rom", lage: "Der Stiefel im Mittelmeer.", merk: "Alle Wege führen nach Rom! Rom liegt ungefähr in der Mitte des Stiefels." },
+    { r: "sued", nr: 135, land: "San Marino", stadt: "San Marino", lage: "Ein Mini-Land mitten in Italien, auf einem Berg.", merk: "Land und Stadt heißen gleich. San Marino steckt in Italien wie ein Kern in der Kirsche." },
+    { r: "sued", nr: 136, land: "Vatikanstadt", stadt: "Vatikanstadt", landAuch: ["Vatikan"], lage: "Das kleinste Land der Welt, mitten in Rom.", merk: "Land und Stadt sind dasselbe, und der Papst wohnt dort. Das ganze Land ist kleiner als ein großer Stadtpark." },
+    { r: "sued", nr: 137, land: "Malta", stadt: "Valletta", lage: "Kleine Insel südlich von Sizilien, mitten im Mittelmeer.", merk: "Beide enden auf «ta»: Mal-ta, Vallet-ta. Ta-ta!" },
+    { r: "sued", nr: 138, land: "Griechenland", stadt: "Athen", lage: "Ganz im Südosten, mit vielen Inseln.", merk: "In Athen hältst du den Atem an, so schön ist die Akropolis auf dem Hügel. Atem, Athen!" },
+    { r: "sued", nr: 139, land: "Zypern", stadt: "Nikosia", lage: "Die Insel ganz im Osten des Mittelmeers.", merk: "Niko sitzt auf Zypern unter einer Zypresse: Nikosia! Zypern gehört zur EU, liegt aber schon fast neben Asien." },
+    { r: "suedost", nr: 141, land: "Slowenien", stadt: "Ljubljana", lage: "Klein, zwischen Italien, Österreich und Kroatien.", merk: "Ljubljana klingt wie «Liebliana»: «ljub» bedeutet auf Slowenisch so viel wie «lieb». Im Wappen der Stadt sitzt ein Drache." },
+    { r: "suedost", nr: 142, land: "Kroatien", stadt: "Zagreb", lage: "Wie ein Bumerang an der Adria, gegenüber von Italien.", merk: "Die Krawatte kommt aus Kroatien! «Sag, Reb, wo ist meine Krawatte?» Zagreb." },
+    { r: "suedost", nr: 143, land: "Bosnien und Herzegowina", stadt: "Sarajevo", landAuch: ["Bosnien"], lage: "Im Bogen von Kroatien eingeklemmt.", merk: "«Sara, je, wo bist du?» Sara versteckt sich in Sarajevo zwischen den Bergen." },
+    { r: "suedost", nr: 144, land: "Serbien", stadt: "Belgrad", lage: "In der Mitte des Balkans, östlich von Bosnien.", merk: "{hund} bellt gerade: Bell-grad!" },
+    { r: "suedost", nr: 145, land: "Montenegro", stadt: "Podgorica", lage: "Klein an der Adria, unter Bosnien.", merk: "Montenegro heißt «Schwarzer Berg». Podgorica heißt ungefähr «unter dem Berg»: pod (unter) und gora (Berg)." },
+    { r: "suedost", nr: 146, land: "Kosovo", stadt: "Pristina", stadtAuch: ["Priština", "Prishtina"], lage: "Klein und ohne Meer, zwischen Serbien, Albanien und Nordmazedonien.", merk: "Prima, Pristina! Kosovo ist einer der jüngsten Staaten Europas, unabhängig erst seit 2008." },
+    { r: "suedost", nr: 147, land: "Nordmazedonien", stadt: "Skopje", lage: "Ohne Meer, nördlich von Griechenland.", merk: "Skopje klingt wie «Scooter»: Mit dem Autoscooter nach Skopje! Dort wurde Mutter Teresa geboren." },
+    { r: "suedost", nr: 148, land: "Albanien", stadt: "Tirana", lage: "An der Adria, nördlich von Griechenland.", merk: "Auf Albaniens Flagge ist ein Adler mit zwei Köpfen. Der Adler isst Tiramisu in Tirana, mit zwei Löffeln!" },
+    { r: "suedost", nr: 149, land: "Bulgarien", stadt: "Sofia", lage: "Am Schwarzen Meer, nördlich von Griechenland.", merk: "Sofia klingt wie Sofa: In Bulgarien legt sich Sofia aufs Sofa." },
+    { r: "suedost", nr: 150, land: "Rumänien", stadt: "Bukarest", lage: "Am Schwarzen Meer, nördlich von Bulgarien.", merk: "In Rumänien steht das Schloss von Graf Dracula. «Buh!», ruft er in Bukarest." },
+    { r: "ost", nr: 151, land: "Russland", stadt: "Moskau", lage: "Riesig im Osten, das größte Land der Welt.", merk: "Russland ist so groß, dass es bis nach Asien reicht. In Moskau Moos kauen? Igitt! Genau deshalb vergisst du es nie." },
+    { r: "ost", nr: 152, land: "Belarus", stadt: "Minsk", landAuch: ["Weißrussland"], lage: "Zwischen Polen und Russland, ohne Meer.", merk: "Belarus heißt auf Deutsch auch Weißrussland. Bella, die weiße Maus, piepst: «Minsk, minsk!»" },
+    { r: "ost", nr: 153, land: "Ukraine", stadt: "Kiew", stadtAuch: ["Kyjiw", "Kyiv"], lage: "Das große Land nördlich vom Schwarzen Meer.", merk: "Die Flagge ist blau und gelb: blauer Himmel über gelben Weizenfeldern. Kiew ist eine der ältesten Städte in Osteuropa." },
+    { r: "ost", nr: 154, land: "Moldau", stadt: "Chișinău", stadtAuch: ["Chisinau", "Kischinau", "Chişinău"], landAuch: ["Moldawien", "Republik Moldau"], lage: "Klein zwischen Rumänien und der Ukraine.", merk: "Sprich «Kischinau». Klingt wie «Kissen-Au»: In Moldau legst du dich aufs Kissen in der Au." },
+  ];
+  const REGIONEN = [
+    { id: "mitte", name: "Europa: die Mitte", icon: "🥨", warum: { frage: "Wo spricht man außer in Deutschland noch Deutsch?", text: "In Österreich, in der Schweiz und in Liechtenstein, alles Nachbarn in der Mitte Europas. Wer die Nachbarländer kennt, findet sich im Urlaub und in den Nachrichten sofort zurecht." } },
+    { id: "west", name: "Europa: der Westen", icon: "🥐", warum: { frage: "Woher kommen Croissants, Pommes und Big Ben?", text: "Aus Frankreich, Belgien und London. Westeuropa liegt gleich hinter der Grenze im Westen, vom Schwarzwald aus bist du schnell in Frankreich." } },
+    { id: "nord", name: "Europa: der Norden", icon: "❄️", warum: { frage: "Wo ist es im Sommer nachts fast hell?", text: "Im Norden Europas, in Norwegen, Schweden und Finnland. Dort geht die Sonne im Sommer kaum unter, im Winter dafür kaum auf." } },
+    { id: "sued", name: "Europa: der Süden", icon: "🍕", warum: { frage: "Wo machen viele Familien im Sommer Urlaub am Meer?", text: "In Südeuropa am Mittelmeer: Spanien, Italien, Griechenland. Hier ist es warm, und hier stehen die Bauwerke der alten Römer und Griechen." } },
+    { id: "suedost", name: "Europa: der Südosten", icon: "🏔️", warum: { frage: "Wo liegen zehn Länder ganz dicht beieinander?", text: "Auf dem Balkan im Südosten Europas. Viele Länder sind dort klein. Mit den Eselsbrücken behältst du sie trotzdem alle." } },
+    { id: "ost", name: "Europa: der Osten", icon: "🌻", warum: { frage: "Welches Land ist das größte der Welt?", text: "Russland. Ein Teil gehört zu Europa, der viel größere Teil zu Asien. Daneben liegen Belarus, die Ukraine und Moldau." } },
+  ];
+  const euThemen = REGIONEN.map((R) => {
+    const L = EU.filter((x) => x.r === R.id);
+    const nrs = L.map((x) => x.nr);
+    const st = L.map((x) => x.stadt);
+    return {
+      id: "eu-" + R.id, name: R.name, icon: R.icon, bonus: true, warum: R.warum,
+      erklaerung: [
+        { titel: R.name.replace("Europa: ", "Europa, ").replace(/^./, (c) => c), bild: K ? K.europa({ bunt: true, ausschnitt: nrs, namen: nrs, staedte: nrs, stadtNamen: true }) : "", text: [L.map((x) => x.land + ": " + x.stadt).join(". ") + "."] },
+        { titel: "Eselsbrücken", text: L.map((x) => x.land + ", " + x.stadt + ": " + x.merk) },
+        { titel: "Check", check: { frage: "Wie heißt die Hauptstadt von " + L[0].land + "?", antwort: L[0].stadt, falsch: [L[1].stadt, L[2].stadt], erklaerung: L[0].merk } },
+      ],
+      karten: [
+        { typ: "welt", id: "eu-" + R.id + "-karte", karte: "europa", ausschnitt: nrs, titel: R.name, frage: "Wie heißt das markierte Land?", frageSchreiben: "Schreibe den Namen des markierten Landes.",
+          gebiete: L.map((x) => ({ nr: x.nr, begriff: x.land, auch: x.landAuch || [], tipp: x.lage, merk: x.merk })) },
+      ].concat(L.map((x, i) => ({
+        typ: "frage", id: "eu-hs-" + x.nr, frage: "Wie heißt die Hauptstadt von " + x.land + "?", antwort: x.stadt, auch: x.stadtAuch || [],
+        falsch: [1, 2, 3].map((d) => st[(i + d) % st.length]).filter((y) => y !== x.stadt), schreiben: true, merk: x.merk, tipp: x.lage,
+        karte: { karte: "europa", ausschnitt: nrs, markiert: x.nr, staedte: [x.nr] },
+      }))),
+    };
+  });
+
   F.push({
     id: "erdkunde",
     name: "Erdkunde",
@@ -178,6 +259,6 @@
           { typ: "auftrag", id: "la-nosw", art: "bewegen", titel: "Nie Ohne Seife Waschen", text: "Stell dich in die Mitte des Zimmers. Jemand ruft eine Himmelsrichtung, und du drehst dich dorthin und machst dabei eine Wasch-Bewegung: Norden Haare waschen, Osten Arme schrubben, Süden Füße waschen, Westen Rücken rubbeln. Wer lacht, muss von vorn anfangen." },
         ],
       },
-    ],
+    ].concat(euThemen),
   });
 })(typeof window !== "undefined" ? window : globalThis);

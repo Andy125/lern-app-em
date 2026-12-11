@@ -310,10 +310,12 @@
         <div class="etappen-punkte" aria-label="Etappen">${punkte}</div></div>
         <button class="btn gross mission-knopf" data-act="mission">${knopf}</button>
       </section>
+      ${(() => { const bz = f.themen.filter((x) => x.bonus); if (!bz.length) return ""; const n = f.id === "erdkunde" ? "Europa: alle Länder und Hauptstädte" : bz.map((x) => x.name).join(", ");
+        return `<section class="zusatz"><div><h2>🎁 Zusatzaufgabe</h2><p>${esc(n)}. Schaffst du eine Runde, darfst du sofort spielen!</p></div><button class="btn gross" data-act="zusatz">Los</button></section>`; })()}
       <section class="duo">
         <article class="arcade">
           <h2>Spielhalle</h2>
-          <div class="tokens-gross">${TOKEN} ${S.tokens}</div>
+          <div class="tokens-gross">${TOKEN} ${S.tokens}${S.freispiele ? ` <span class="freispiel-chip">+${S.freispiele} Freispiel${S.freispiele > 1 ? "e" : ""}</span>` : ""}</div>
           <p>${!S.einst.spieleProTag ? "Die Spielhalle ist gerade ausgeschaltet." : S.tokens ? (rest ? `Ein Token ist eine Runde. Heute gehen noch ${rest}.` : "Für heute ist die Spielhalle zu.") : `Tokens gibt es für Etappen mit ${L.tokenNoetig(S.einst.etappe)} von ${S.einst.etappe} auf Anhieb richtig.`}</p>
           <div class="knopfzeile"><button class="btn" data-act="spielhalle">Zur Spielhalle</button></div>
         </article>
@@ -472,6 +474,8 @@
     if (quote >= 0.5) { S.muenzen += L.LOHN.etappe; }
     if (quote >= 0.8) { S.punkte += L.LOHN.punkteEtappe; }
     if (R.ersteRichtig >= b.noetig && R.typ !== "kiste") { S.tokens += 1; b.tokens += 1; }
+    // Zusatzaufgaben (Bonus-Themen): mit mindestens der Hälfte auf Anhieb sofort ein Freispiel
+    if (istZusatz(R) && quote >= 0.5) { S.freispiele = Math.min(20, (S.freispiele || 0) + 1); b.freispiel = 1; }
     const missionFertig = R.mission && R.nr + 1 >= R.etappen.length;
     if (R.mission) {
       const T = tag(); T.etappen = Math.max(T.etappen, R.nr + 1);
@@ -485,13 +489,19 @@
     pruefeLevelUp(R.levelStart);
     render(); if (missionFertig || ui.levelUp) konfetti(); ton(12);
   }
+  function istZusatz(R) {
+    const e = R.etappen && R.etappen[R.nr];
+    if (!e || !e.themen || !e.themen.length) return false;
+    const fx = FAECHER.find((x) => x.id === e.fach) || fach();
+    return e.themen.every((id) => { const th = fx.themen.find((x) => x.id === id); return th && th.bonus; });
+  }
   function pruefeLevelUp(vorher) {
     const jetzt = L.level(S.punkte);
     if (jetzt > vorher) ui.levelUp = { n: jetzt, rang: L.rang(jetzt), neu: L.THEMES.filter((t) => t.ab > vorher && t.ab <= jetzt).map((t) => t.name) };
   }
   function belohnungHtml(b) {
     if (!b) return "";
-    return `<div class="belohnung">${b.xp ? `<span>+${b.xp} XP</span>` : ""}${b.muenzen ? `<span>+${b.muenzen} ${TIER.muenze()}</span>` : ""}${b.tokens ? `<span class="neu">+${b.tokens} ${TOKEN}</span>` : ""}</div>`;
+    return `<div class="belohnung">${b.xp ? `<span>+${b.xp} XP</span>` : ""}${b.muenzen ? `<span>+${b.muenzen} ${TIER.muenze()}</span>` : ""}${b.tokens ? `<span class="neu">+${b.tokens} ${TOKEN}</span>` : ""}${b.freispiel ? `<span class="neu">+1 Freispiel 🎮</span>` : ""}</div>`;
   }
 
   function rundeKopf() {
@@ -514,7 +524,7 @@
       // Weltkarte: ganze Kontinente und Meere sind antippbar, kein Zielen auf kleine Punkte
       const offen = probe || R.status === "offen" || R.status === "tipp";
       const zeige = !probe && (R.status === "loesung" || R.status === "richtig");
-      return `<figure class="fig welt-fig">${window.LN_KARTE ? window.LN_KARTE.svg({ markiert: t.fig.markiert, tippen: t.fig.tippen && offen, ziele: t.fig.ziele, falsch: probe ? [] : R.falsch, richtig: zeige && t.fig.tippen ? t.loesung : null, gewaehlt: probe ? R.antwort : null, aequator: true }) : ""}</figure>`;
+      return `<figure class="fig welt-fig">${window.LN_KARTE ? window.LN_KARTE.svg({ karte: t.fig.karte, ausschnitt: t.fig.ausschnitt, staedte: t.fig.staedte, stadtNamen: zeige && !!t.fig.staedte, markiert: t.fig.markiert, tippen: t.fig.tippen && offen, ziele: t.fig.ziele, falsch: probe || !t.fig.tippen ? [] : R.falsch, richtig: zeige && t.fig.tippen ? t.loesung : null, gewaehlt: probe && t.fig.tippen ? R.antwort : null, aequator: t.fig.karte !== "europa" }) : ""}</figure>`;
     }
     const k = rf().themen.flatMap((th) => th.karten).find((x) => x.id === t.fig.karte);
     if (!k) return "";
@@ -841,16 +851,25 @@
       ${belohnungHtml(b)}
       ${mission ? `<p class="leise">Heute ${T.richtig} Aufgaben richtig. Die Mission bringt einen Token extra.</p>` : ""}
       ${b && b.freund ? (() => { const f = L.freund(b.freund.id); return `<div class="freund-herz"><span class="freund-mini">${TIER.freundSvg(f, { mood: "jubel" })}</span><div><b>${b.freund.herzen === 5 ? `Ihr seid beste Freunde! ${esc(f.name)} bringt dir ${b.freund.geschenk} Münzen mit.` : `${esc(f.name)} freut sich: Freundschaft wächst!`}</b>${herzen(b.freund.herzen)}</div></div>`; })() : ""}
-      ${S.tokens ? `<button class="btn haupt gross" data-act="spielhalle">Zur Spielhalle</button>` : ""}
-      <button class="btn${S.tokens ? "" : " haupt gross"}" data-act="tier">Zu ${esc(tierName())}</button>
+      ${b && b.freispiel ? `<p class="freispiel-text">Zusatzaufgabe geschafft! Du darfst sofort spielen.</p><button class="btn haupt gross" data-act="spielhalle">🎮 Jetzt spielen</button>` : b && istZusatz(R) ? `<p class="regel">Für ein Freispiel brauchst du mindestens die Hälfte auf Anhieb richtig. Probier's gleich noch mal!</p>` : ""}
+      ${S.tokens && !(b && b.freispiel) ? `<button class="btn haupt gross" data-act="spielhalle">Zur Spielhalle</button>` : ""}
+      <button class="btn${S.tokens || (b && b.freispiel) ? "" : " haupt gross"}" data-act="tier">Zu ${esc(tierName())}</button>
       <button class="btn leise-btn" data-act="heim">Zur Startseite</button></main>`;
   }
 
   // ================= Frei üben, Lernkarten =================
   function themen() {
     const f = fach();
+    const karte = (th) => {
+        const b = L.bereitschaft(S, f, th.id);
+        const teile = L.fachTeile(f).filter((t) => t.thema === th.id);
+        const sterne = teile.reduce((a, t) => a + L.teilStand(S, f.id, t.id).sterne, 0);
+        return `<button class="thema-karte${th.bonus ? " zusatz-thema" : ""}" data-act="thema" data-arg="${esc(th.id)}"><span class="icon">${esc(th.icon || "📘")}</span><span class="name">${esc(th.name)}</span><span class="balken"><i style="width:${b}%"></i></span><span class="leise">★ ${sterne} von ${teile.length * 3}</span></button>`;
+      };
+    const zusatz = f.themen.filter((th) => th.bonus);
     return `${kopf("Frei üben", true)}<main class="liste">
-      ${f.themen.map((th) => {
+      ${zusatz.length && ui.zusatz ? `<h2 id="zusatz">🎁 Zusatzaufgaben</h2><p class="leise">Schaffst du eine Runde mit mindestens der Hälfte auf Anhieb, gibt es sofort ein Freispiel.</p>${zusatz.map(karte).join("")}<h2>Alle Themen</h2>` : ""}
+      ${f.themen.filter((th) => !(ui.zusatz && th.bonus)).map((th) => {
         const b = L.bereitschaft(S, f, th.id);
         const teile = L.fachTeile(f).filter((t) => t.thema === th.id);
         const sterne = teile.reduce((a, t) => a + L.teilStand(S, f.id, t.id).sterne, 0);
@@ -1097,17 +1116,27 @@
   }
 
   // ================= Spielhalle =================
-  const SPIELE = { kart: { name: () => "Turbo Kart", text: "Drei Runden gegen Katze, Fuchs und Hase. Fragezeichen-Kisten geben Turbo oder Matsch, Knochen machen schneller. Jeder Sieg macht die anderen ein bisschen stärker." }, sprung: { name: () => "Sky Jump", text: "Von Wolke zu Wolke nach oben, bis ins All. Federn katapultieren dich hoch, braune Wolken bröckeln." }, run: { name: () => `${tierName()} Run`, text: "Springen, Doppelsprung, Knochen sammeln. Wie weit kommst du?" } };
+  const SPIELE = { tauchen: { name: () => "Tiefsee-Abenteuer", text: "Tauch durchs bunte Korallenriff bis in die dunkle Tiefsee. Entdecke Meerestiere, sammle Perlen und finde Schatztruhen. Luft holst du oben an der Oberfläche oder in den Blasen." }, kart: { name: () => "Turbo Kart", text: "Drei Runden gegen Katze, Fuchs und Hase. Fragezeichen-Kisten geben Turbo oder Matsch, Knochen machen schneller. Jeder Sieg macht die anderen ein bisschen stärker." }, sprung: { name: () => "Sky Jump", text: "Von Wolke zu Wolke nach oben, bis ins All. Federn katapultieren dich hoch, braune Wolken bröckeln." }, run: { name: () => `${tierName()} Run`, text: "Springen, Doppelsprung, Knochen sammeln. Wie weit kommst du?" } };
   function spielhalle() {
     const rest = Math.max(0, S.einst.spieleProTag - (tagLesen().spiele || 0));
-    const sperre = !S.einst.spieleProTag ? "Die Spielhalle ist gerade ausgeschaltet." : !S.tokens ? `Keine Tokens. Hol dir welche in der Mission: ${L.tokenNoetig(S.einst.etappe)} von ${S.einst.etappe} auf Anhieb richtig.` : !rest ? "Für heute ist die Spielhalle zu. Morgen geht es weiter." : "";
+    const sperre = !S.einst.spieleProTag ? "Die Spielhalle ist gerade ausgeschaltet." : S.freispiele ? "" : !S.tokens ? `Keine Tokens. Hol dir welche in der Mission: ${L.tokenNoetig(S.einst.etappe)} von ${S.einst.etappe} auf Anhieb richtig.` : !rest ? "Für heute ist die Spielhalle zu. Morgen geht es weiter." : "";
     return `${kopf("Spielhalle", true)}<main class="liste spielhalle">
       <div class="tokens-gross">${TOKEN} ${S.tokens}</div>
+      ${S.freispiele && S.einst.spieleProTag ? `<p class="freispiel-text">🎮 Du hast ${S.freispiele === 1 ? "ein Freispiel" : S.freispiele + " Freispiele"} aus Zusatzaufgaben. Die nächste Runde kostet nichts!</p>` : ""}
       <p class="leise">Eine Runde kostet einen Token. ${S.einst.spieleProTag ? `Heute noch ${rest} ${rest === 1 ? "Runde" : "Runden"}.` : ""}</p>
       ${sperre ? `<p class="hinweis">${sperre}</p>` : ""}
-      ${Object.keys(SPIELE).map((art) => `<article class="spiel-karte"><div><h2>${esc(SPIELE[art].name())}</h2><p>${SPIELE[art].text}</p><p>Rekord: <b>${S.spiele[art].best}</b>${art === "kart" ? ` · Siege: <b>${S.spiele.kart.siege || 0}</b>` : ""}</p></div><button class="btn haupt gross" data-act="spiel-start" data-arg="${art}" ${sperre ? "disabled" : ""}>Spielen</button></article>`).join("")}
+      ${Object.keys(SPIELE).map((art) => `<article class="spiel-karte"><div><h2>${esc(SPIELE[art].name())}</h2><p>${SPIELE[art].text}</p><p>Rekord: <b>${S.spiele[art].best}</b>${art === "kart" ? ` · Siege: <b>${S.spiele.kart.siege || 0}</b>` : ""}${art === "tauchen" && window.LN_TAUCHEN ? ` · Entdeckt: <b>${S.spiele.tauchen.entdeckt.length} von ${window.LN_TAUCHEN.TIERE.length}</b>` : ""}</p>${art === "tauchen" ? `<button class="btn leise-btn" data-act="album">🐠 Meeres-Album ansehen</button>` : ""}</div><button class="btn haupt gross" data-act="spiel-start" data-arg="${art}" ${sperre ? "disabled" : ""}>Spielen</button></article>`).join("")}
       <p class="regel">Tokens gibt es für jede Etappe mit ${L.tokenNoetig(S.einst.etappe)} von ${S.einst.etappe} auf Anhieb richtig, für jede geschaffte Mission und für Probe-Arbeiten ab 80 %.</p>
     </main>`;
+  }
+  function album() {
+    const D = window.LN_TAUCHEN; if (!D) return kopf("Meeres-Album", true);
+    const hat = S.spiele.tauchen.entdeckt;
+    const zonen = ["Korallenriff", "Offenes Meer", "Tiefsee"];
+    return `${kopf("Meeres-Album", true)}<main class="liste">
+      <p class="leise">${hat.length} von ${D.TIERE.length} Meerestieren entdeckt. Im Tiefsee-Abenteuer findest du die anderen.</p>
+      <div class="album">${D.TIERE.map((t) => hat.indexOf(t.id) >= 0 ? `<div class="album-karte"><img class="album-bild" alt="" src="${D.bild ? D.bild(t.id) : ""}"><b>${esc(t.name)}</b><small class="leise">${zonen[t.zone]}</small><p>${esc(t.fakt)}</p></div>` : `<div class="album-karte offen"><span class="album-punkt">?</span><b>Noch nicht entdeckt</b><small class="leise">${zonen[t.zone]}</small></div>`).join("")}</div>
+      <button class="btn haupt" data-act="spielhalle">Zur Spielhalle</button></main>`;
   }
   let spielCtrl = null;
   function spielSeite() {
@@ -1116,6 +1145,8 @@
     if (art === "sprung") return `${kopfzeile}<main class="spiel spiel-sprung"><div class="sprung-platz"><canvas class="spielfeld" aria-label="Spielfeld"></canvas></div>
       <div class="steuerung"><button data-spiel="links" aria-label="Nach links">◀</button><span class="sprung-info"><b id="hud-hoehe">0 m</b><small id="hud-zeit">3:00</small></span><button data-spiel="rechts" aria-label="Nach rechts">▶</button></div>
       <p class="leise klein mitte-text">Halte links oder rechts gedrückt, auf dem Spielfeld oder mit den Knöpfen.</p></main>`;
+    if (art === "tauchen") return `${kopfzeile}<main class="spiel spiel-tauchen"><div class="tauch-platz"><canvas class="spielfeld" aria-label="Spielfeld"></canvas></div>
+      <p class="leise klein mitte-text">Finger aufs Wasser legen: Dorthin schwimmst du. Schwimm nah an ein Tier mit «?», dann hast du es entdeckt. Vorsicht vor Quallen!</p></main>`;
     if (art === "kart") return `${kopfzeile}<main class="spiel spiel-kart"><div class="run-platz"><canvas class="spielfeld" aria-label="Spielfeld"></canvas></div>
       <div class="steuerung"><button data-spiel="links" aria-label="Nach links">◀</button><button class="item-knopf" data-spiel="item" aria-label="Item benutzen">Item</button><button data-spiel="rechts" aria-label="Nach rechts">▶</button></div>
       <p class="leise klein mitte-text">Gas gibt dein Kart von selbst. Halte links oder rechts gedrückt, auf dem Spielfeld oder mit den Knöpfen. Item: Turbo oder Matschpfütze nach hinten.</p></main>`;
@@ -1124,7 +1155,7 @@
   }
   function spielStarten(art) {
     const r = L.spielStart(S, art, heute());
-    if (!r.ok) { toast(r.grund === "tokens" ? "Keine Tokens mehr. Die gibt es in der Mission." : "Für heute ist die Spielhalle zu."); gehe("spielhalle"); return; }
+    if (!r.ok) { toast(r.grund === "tokens" ? "Keine Tokens mehr. Die gibt es in der Mission." : r.grund === "aus" ? "Die Spielhalle ist gerade ausgeschaltet." : "Für heute ist die Spielhalle zu."); gehe("spielhalle"); return; }
     speichern();
     gehe("spiel", { spielArt: art, spielNeu: true });
   }
@@ -1132,6 +1163,16 @@
     const box = app.querySelector(".spiel"); if (!box || spielCtrl) return;
     ui.spielNeu = false;
     const art = ui.spielArt, A = TIER.ARTEN[S.tier.art] || {};
+    if (art === "tauchen") {
+      spielCtrl = window.LN_TAUCHEN.starte(box, {
+        seed: zufall(), manuell: !!TEST.spielManuell, figur: "hund", entdeckt: S.spiele.tauchen.entdeckt,
+        farben: { fell: A.farbe, dunkel: A.dunkel, hell: A.hell || A.bauch, halsband: S.traegt.includes("halsband") },
+        onPunkte: (z) => { const el = document.getElementById("hud-punkte"); if (el && el.textContent !== String(z.punkte)) el.textContent = z.punkte; },
+        onEntdeckt: (tier, neu) => { if (neu && S.spiele.tauchen.entdeckt.indexOf(tier.id) < 0) { S.spiele.tauchen.entdeckt.push(tier.id); speichern(); ton(12); } },
+        onEnde: (erg) => spielVorbei(art, erg),
+      });
+      return;
+    }
     spielCtrl = window.LN_SPIELE.starte(box, {
       art, seed: zufall(), manuell: !!TEST.spielManuell, siege: S.spiele.kart.siege || 0,
       tier: { fell: A.farbe, dunkel: A.dunkel, hell: A.hell || A.bauch, halsband: S.traegt.includes("halsband") },
@@ -1148,11 +1189,12 @@
     speichern();
     const box = app.querySelector(".spiel"); if (!box) return;
     const rest = Math.max(0, S.einst.spieleProTag - (tagLesen().spiele || 0));
-    const geht = S.tokens > 0 && rest > 0;
-    const grund = ui.spielAbbruch ? "Spiel beendet." : erg.zeitUm ? "Zeit um." : art === "kart" ? (erg.platz === 1 ? "Sieg! Platz 1." : `Platz ${erg.platz} von 4.`) : art === "sprung" ? "Abgestürzt." : erg.grund === "grube" ? "In die Grube gefallen." : "Zusammengestoßen.";
+    const geht = S.einst.spieleProTag && ((S.tokens > 0 && rest > 0) || S.freispiele > 0);
+    const tName = (id) => { const x = window.LN_TAUCHEN && window.LN_TAUCHEN.TIERE.find((t) => t.id === id); return x ? x.name : id; };
+    const grund = ui.spielAbbruch ? "Spiel beendet." : art === "tauchen" ? (erg.grund === "luft" ? "Die Luft ist alle, ab nach oben!" : "Zeit um, auftauchen!") : erg.zeitUm ? "Zeit um." : art === "kart" ? (erg.platz === 1 ? "Sieg! Platz 1." : `Platz ${erg.platz} von 4.`) : art === "sprung" ? "Abgestürzt." : erg.grund === "grube" ? "In die Grube gefallen." : "Zusammengestoßen.";
     const el = document.createElement("div"); el.className = "spiel-ende";
-    el.innerHTML = `<div class="dialog" role="dialog" aria-label="Ergebnis"><p class="leise">${grund}</p><div class="zahl">${erg.punkte}</div><p>${r.rekord ? "Neuer Rekord!" : `Rekord: ${S.spiele[art].best}`}</p><p class="leise">${art === "sprung" ? `${erg.hoehe} m hoch, ` : ""}${art === "kart" && erg.zeit ? `${erg.zeit.toFixed(1).replace(".", ",")} Sekunden, ` : ""}${erg.knochen} Knochen gesammelt</p>
-      <div class="knopfzeile" style="justify-content:center">${geht ? `<button class="btn haupt" data-act="spiel-start" data-arg="${art}">Noch mal (1 Token)</button>` : ""}<button class="btn" data-act="spielhalle">Spielhalle</button></div></div>`;
+    el.innerHTML = `<div class="dialog" role="dialog" aria-label="Ergebnis"><p class="leise">${grund}</p><div class="zahl">${erg.punkte}</div><p>${r.rekord ? "Neuer Rekord!" : `Rekord: ${S.spiele[art].best}`}</p>${art === "tauchen" ? `<p class="leise">${erg.perlen} Perlen, ${erg.schaetze} ${erg.schaetze === 1 ? "Schatztruhe" : "Schatztruhen"}</p>${erg.neu.length ? `<p class="freispiel-text">Neu entdeckt: ${esc(erg.neu.map(tName).join(", "))}</p>` : ""}<p class="leise">Im Album: ${S.spiele.tauchen.entdeckt.length} von ${window.LN_TAUCHEN.TIERE.length} Meerestieren</p>` : `<p class="leise">${art === "sprung" ? `${erg.hoehe} m hoch, ` : ""}${art === "kart" && erg.zeit ? `${erg.zeit.toFixed(1).replace(".", ",")} Sekunden, ` : ""}${erg.knochen} Knochen gesammelt</p>`}
+      <div class="knopfzeile" style="justify-content:center">${geht ? `<button class="btn haupt" data-act="spiel-start" data-arg="${art}">Noch mal (${S.freispiele ? "Freispiel" : "1 Token"})</button>` : ""}<button class="btn" data-act="spielhalle">Spielhalle</button></div></div>`;
     box.appendChild(el);
     spielCtrl = null;
     const hk = app.querySelector(".chips .tokens b"); if (hk) hk.textContent = S.tokens;
@@ -1270,6 +1312,7 @@
       case "erklaerung": h = erklaerungSeite(); break;
       case "erklaerungen": h = erklaerungenSeite(); break;
       case "spielhalle": h = spielhalle(); break;
+      case "album": h = album(); break;
       // Ein Spiel startet nur nach dem Bezahlen mit einem Token, nie durch erneutes Zeichnen
       case "spiel": if (ui.spielNeu) h = spielSeite(); else { ui = { ansicht: "spielhalle" }; h = spielhalle(); } break;
       case "tier": h = tierSeite(); break;
@@ -1519,6 +1562,8 @@
       case "levelup-zu": ui.levelUp = null; render(); return;
       case "spiel-weiter": { const o = app.querySelector(".spiel .spiel-ende"); if (o) o.remove(); if (spielCtrl) spielCtrl.pause(false); return; }
       case "spielhalle": gehe("spielhalle"); return;
+      case "album": gehe("album"); return;
+      case "zusatz": gehe("themen", { zusatz: true }); return;
       case "spiel-start": spielStarten(arg); return;
       case "spiel-abbrechen": if (spielCtrl) { ui.spielAbbruch = true; spielCtrl.ende(); } else gehe("spielhalle"); return;
       case "tor-ok": {
