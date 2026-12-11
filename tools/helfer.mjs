@@ -35,13 +35,21 @@ export const ansicht = (page) => page.evaluate(() => window.__LN.ui().ansicht);
 export const stand = (page) => page.evaluate(() => JSON.parse(JSON.stringify(window.__LN.stand())));
 
 // Aufgabe richtig lösen, so wie ein Kind tippen würde
+// Antippen: Auf der Weltkarte ist ein Gebiet eine große Fläche (der Pazifik sogar zweigeteilt), deshalb dort
+// das Klick-Ereignis direkt auf die Fläche geben statt auf die Mitte ihres Rahmens zu klicken
+async function tippe(page, t, nr) {
+  const sel = `[data-act=tippen][data-arg="${nr}"]`;
+  if (t.fig && t.fig.welt) await page.locator(sel).first().dispatchEvent("click");
+  else await page.click(sel);
+}
+
 export async function loese(page, { probe = false } = {}) {
   const t = await aufgabe(page);
   const pruef = probe ? "[data-act=probe-weiter]" : "[data-act=pruefen]";
   switch (t.art) {
     case "wahl": await page.click(`[data-act=waehle][data-arg="${t.optionen.indexOf(t.loesung)}"]`); if (probe) await page.click(pruef); break;
     case "wahr": await page.click(`[data-act=waehle][data-arg="${t.loesung ? 0 : 1}"]`); if (probe) await page.click(pruef); break;
-    case "tippen": await page.click(`[data-act=tippen][data-arg="${t.loesung}"]`); if (probe) await page.click(pruef); break;
+    case "tippen": await tippe(page, t, t.loesung); if (probe) await page.click(pruef); break;
     case "mehr": for (const x of t.loesung) await page.click(`[data-act=mehr][data-arg="${t.optionen.indexOf(x)}"]`); await page.click(pruef); break;
     case "reihe":
       while (await page.locator("[data-act=reihe-raus]:not([disabled])").count()) await page.locator("[data-act=reihe-raus]:not([disabled])").first().click();
@@ -90,7 +98,7 @@ export async function falsch(page) {
   switch (t.art) {
     case "wahl": { const i = await page.evaluate((l) => [...document.querySelectorAll("[data-act=waehle]")].findIndex((b) => !b.disabled && b.textContent !== l), t.loesung); await page.click(`[data-act=waehle][data-arg="${i}"]`); break; }
     case "wahr": await page.click(`[data-act=waehle][data-arg="${t.loesung ? 1 : 0}"]`); break;
-    case "tippen": { const nr = await page.evaluate((l) => [...document.querySelectorAll("[data-act=tippen]")].filter((g) => !g.classList.contains("falsch")).map((g) => Number(g.dataset.arg)).find((n) => n !== l), t.loesung); await page.click(`[data-act=tippen][data-arg="${nr}"]`); break; }
+    case "tippen": { const nr = await page.evaluate((l) => [...document.querySelectorAll("[data-act=tippen]")].filter((g) => !g.classList.contains("falsch")).map((g) => Number(g.dataset.arg)).find((n) => n !== l), t.loesung); await tippe(page, t, nr); break; }
     case "mehr": { const x = t.optionen.find((o) => !t.loesung.includes(o)); await page.click(`[data-act=mehr][data-arg="${t.optionen.indexOf(x)}"]`); await page.click("[data-act=pruefen]"); break; }
     case "reihe": for (const x of t.loesung.slice().reverse()) await page.click(`[data-act=reihe-rein][data-arg="${t.items.indexOf(x)}"]`); await page.click("[data-act=pruefen]"); break;
     case "paare": {

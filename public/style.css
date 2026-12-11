@@ -176,6 +176,11 @@ label .eingabe { margin-top: 4px; }
 .aufgaben-text.satz { font-weight: 600; text-align: center; font-size: 23px; }
 .fig { margin: 10px auto; max-width: 680px; }
 .fig svg { width: 100%; height: auto; display: block; background: #fffdf8; border-radius: 14px; }
+.welt-fig svg { background: transparent; }
+.weltkarte .tippbar { cursor: pointer; }
+.weltkarte .karte-text { font: 700 13px "Sora", system-ui, sans-serif; fill: #2a2540; paint-order: stroke; stroke: rgba(255, 255, 255, .9); stroke-width: 3px; stroke-linejoin: round; }
+.weltkarte .karte-text.meer { fill: #1f5f8b; font-style: italic; font-weight: 600; }
+.weltkarte .karte-text.klein { font-size: 10px; font-weight: 600; }
 .marke circle { fill: #fff; stroke: #4b3fb0; stroke-width: 3; }
 .marke text { font-size: 15px; font-weight: 700; fill: #4b3fb0; font-family: "Sora", system-ui, sans-serif; }
 .marke.leise { opacity: .55; }

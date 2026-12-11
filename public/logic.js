@@ -135,7 +135,7 @@
   // ---------- Inhalte ----------
   // Ein Fach hat Themen, ein Thema hat Karten. Aus jeder Karte entstehen ein oder mehrere Lernteile
   // (bei Bild, Paaren und Gruppen einer je Eintrag), jeder Lernteil hat einen eigenen Fortschritt.
-  const TYPEN = ["begriff", "frage", "zahl", "wahr", "paare", "gruppen", "reihe", "luecke", "bild", "vokabel", "teilen", "detektiv", "ueberschlag", "umkehr", "kopf", "sach", "passt", "linie", "lage", "welche", "abstand"];
+  const TYPEN = ["begriff", "frage", "zahl", "wahr", "paare", "gruppen", "reihe", "luecke", "bild", "welt", "vokabel", "teilen", "detektiv", "ueberschlag", "umkehr", "kopf", "sach", "passt", "linie", "lage", "welche", "abstand"];
   function fachTeile(fach) {
     if (fach.__teile) return fach.__teile;
     const teile = [];
@@ -144,6 +144,7 @@
         if (k.typ === "auftrag") continue; // Mitmach-Aufträge sind keine Quizfragen
         const base = { karte: k, thema: th.id };
         if (k.typ === "bild") k.marken.forEach((m) => teile.push(Object.assign({ id: k.id + "#" + m.nr, teil: m.nr, name: m.begriff }, base)));
+        else if (k.typ === "welt") k.gebiete.forEach((m) => teile.push(Object.assign({ id: k.id + "#" + m.nr, teil: m.nr, name: m.begriff }, base)));
         else if (k.typ === "paare") k.paare.forEach((p, i) => teile.push(Object.assign({ id: k.id + "#" + i, teil: i, name: p[0] + " → " + p[1] }, base)));
         else if (k.typ === "gruppen") gruppenListe(k).forEach((g, i) => teile.push(Object.assign({ id: k.id + "#" + i, teil: i, name: g[0] + " (" + g[1] + ")" }, base)));
         else teile.push(Object.assign({ id: k.id, teil: null, name: k.en || k.begriff || k.titel || k.frage || k.satz || (k.text ? kurz(String(k.text).replace(/[{}]/g, ""), 50) : k.id) }, base));
@@ -173,6 +174,7 @@
     for (const th of fach.themen) for (const k of th.karten) {
       if (k.typ === "begriff") s.add(k.begriff);
       if (k.typ === "bild") k.marken.forEach((m) => s.add(m.begriff));
+      if (k.typ === "welt") k.gebiete.forEach((m) => s.add(m.begriff));
       if (k.typ === "frage" && k.schreiben) s.add(k.antwort);
     }
     return [...s];
@@ -190,6 +192,7 @@
       case "reihe": return ["reihe"];
       case "luecke": return ["luecke"];
       case "bild": return ["bild-wahl", "bild-tippen", "bild-schreiben"];
+      case "welt": return ["welt-wahl", "welt-tippen", "welt-schreiben"];
       case "vokabel": return ["en-de-wahl", "de-en-wahl", "de-en-schreiben"].concat(k.satz ? ["satz-wahl"] : []);
       // Mathe: erst geführt in der Rechen-Werkstatt, dann ohne Hilfen, dann nur das Ergebnis (gerechnet auf Papier)
       case "teilen": return ["teilen-werkstatt", "teilen-profi", "teilen-ergebnis"];
@@ -582,6 +585,25 @@
         const m = k.marken.find((x) => x.nr === teil.teil);
         Object.assign(t, { art: "schreiben", frage: "Schreibe, wie Nummer " + m.nr + " heißt.", fig: { karte: k.id, markiert: m.nr }, loesung: m.begriff, auch: m.auch || [], andere: alleBegriffe(fach).filter((b) => b !== m.begriff), anfang: m.begriff.replace(ARTIKEL, "").charAt(0) });
         t.erklaerung = t.erklaerung || "Nummer " + m.nr + " ist " + m.begriff + ".";
+        break;
+      }
+      // Weltkarte: ein Gebiet (Kontinent oder Meer) ist eingefärbt, oder es soll angetippt werden
+      case "welt-wahl": case "welt-tippen": case "welt-schreiben": {
+        const m = k.gebiete.find((x) => x.nr === teil.teil);
+        const ziele = k.gebiete.map((x) => x.nr);
+        if (m.tipp) t.tipp = t.tipp || m.tipp;
+        if (m.merk) t.merk = m.merk;
+        if (modus === "welt-tippen") {
+          Object.assign(t, { art: "tippen", frage: "Tippe auf: " + m.begriff, fig: { welt: k.id, markiert: null, tippen: true, ziele }, loesung: m.nr });
+          t.erklaerung = t.erklaerung || "Hier liegt " + m.begriff + ", grün markiert.";
+        } else if (modus === "welt-wahl") {
+          const andere = k.gebiete.filter((x) => x !== m).map((x) => x.begriff);
+          Object.assign(t, { art: "wahl", frage: k.frage || "Wie heißt das markierte Gebiet?", fig: { welt: k.id, markiert: m.nr, ziele }, optionen: optionenMit(r, m.begriff, andere, 4), loesung: m.begriff });
+          t.erklaerung = t.erklaerung || "Markiert ist " + m.begriff + ".";
+        } else {
+          Object.assign(t, { art: "schreiben", frage: k.frageSchreiben || "Schreibe den Namen des markierten Gebiets.", fig: { welt: k.id, markiert: m.nr, ziele }, loesung: m.begriff, auch: m.auch || [], andere: alleBegriffe(fach).filter((b) => b !== m.begriff), anfang: m.begriff.replace(ARTIKEL, "").charAt(0) });
+          t.erklaerung = t.erklaerung || "Markiert ist " + m.begriff + ".";
+        }
         break;
       }
       case "en-de-wahl": case "de-en-wahl": {

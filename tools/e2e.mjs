@@ -358,10 +358,10 @@ ok((await page.textContent("main")).includes("Testhund") && !(await page.textCon
 await keinPlatzhalter("Lernkarten mit Hundename");
 await heim();
 ok((await page.textContent(".countdown")).includes("14 Tage") && (await page.textContent(".countdown")).includes("Bio-Arbeit"), "Countdown zur Arbeit");
-ok((await page.textContent(".mission")).includes("Bio: Neues zu «Das Skelett»") && /Aufwärmen (Englisch|Mathe|Geometrie)/.test(await page.textContent(".mission")), "Mission zeigt Schwerpunkt Bio (Arbeit zuerst) und ein anderes Fach zum Aufwärmen");
+ok((await page.textContent(".mission")).includes("Bio: Neues zu «Das Skelett»") && /Aufwärmen (Englisch|Mathe|Geometrie|Erdkunde)/.test(await page.textContent(".mission")), "Mission zeigt Schwerpunkt Bio (Arbeit zuerst) und ein anderes Fach zum Aufwärmen");
 
 // ---------- Englisch: Fach wählen, Vokabeln, strenge Rechtschreibung ----------
-ok((await page.locator(".fach-tab").count()) === 4, "vier Fächer als Reiter");
+ok((await page.locator(".fach-tab").count()) === 5, "fünf Fächer als Reiter");
 await page.click("[data-act=fach][data-arg=englisch]");
 ok((await stand(page)).fach === "englisch" && (await page.locator(".fach-tab.aktiv").textContent()).includes("Englisch"), "Englisch gewählt");
 await page.click("[data-act=karten]");
@@ -499,6 +499,50 @@ while ((await ansicht(page)) === "probe" && mp < 40) { await loese(page, { probe
 ok((await ansicht(page)) === "probe-ende" && (await stand(page)).proben.mathe[0].prozent === 100, "Mathe-Probe mit 100 %");
 await heim();
 await keinPlatzhalter("Mathe");
+
+// ---------- Erdkunde: Weltkarte erklären, Kontinente und Ozeane antippen, Probe ----------
+await page.click("[data-act=fach][data-arg=erdkunde]");
+await page.click("[data-act=themen]");
+await page.click("[data-act=thema][data-arg=kontinente]");
+await page.click("[data-act=erkl]");
+ok((await page.locator("svg.weltkarte path").count()) >= 8 && (await page.textContent(".weltkarte")).includes("Australien"), "Erklärung zeigt die beschriftete Weltkarte");
+await foto("20-erdkunde-erklaerung");
+await page.click("[data-act=erkl-fertig]");
+await heim();
+// Karten-Aufgaben fällig machen, damit «Antippen» drankommt
+await page.evaluate((H) => { const s = window.__LN.stand(); const F = window.LN_FAECHER.find((x) => x.id === "erdkunde"); const f = s.fortschritt.erdkunde = {};
+  for (const t of window.LN.fachTeile(F)) f[t.id] = t.karte.typ === "welt" ? { box: 2, sterne: 1, n: 3, ok: 2, reihe: 1, last: "2026-01-01" } : { box: 5, sterne: 3, n: 9, ok: 9, reihe: 5, last: H };
+  window.__LN.speichern(); }, H);
+await page.click("[data-act=themen]");
+await page.click("[data-act=thema][data-arg=ozeane]");
+if (await page.locator("[data-act=etappe-los]").count()) await page.click("[data-act=etappe-los]");
+let wt = null;
+for (let i = 0; i < 12 && (await ansicht(page)) === "runde"; i++) {
+  const t = await aufgabe(page);
+  if (t.modus === "welt-tippen" && !wt) {
+    wt = t;
+    ok((await page.locator("svg.weltkarte [data-act=tippen]").count()) === 5, "fünf Meere sind antippbar, Land nicht");
+    const anderes = t.fig.ziele.find((n) => n !== t.loesung);
+    await page.locator(`[data-act=tippen][data-arg="${anderes}"]`).first().dispatchEvent("click");
+    ok((await page.locator("svg.weltkarte .gebiet[fill='#E5566B']").count()) >= 1 && (await page.evaluate(() => window.__LN.ui().runde.status)) !== "richtig", "falsches Meer wird rot");
+    await foto("21-erdkunde-tippen-falsch");
+  }
+  let st = await page.evaluate(() => window.__LN.ui().runde.status);
+  for (let k = 0; k < 4 && st !== "richtig" && st !== "loesung"; k++) { await loese(page); st = await page.evaluate(() => window.__LN.ui().runde.status); }
+  if (wt && t === wt) ok((await page.locator("svg.weltkarte .gebiet[fill='#2FB58F']").count()) >= 1, "richtiges Meer leuchtet grün");
+  if (await page.locator("[data-act=weiter]").count()) await page.click("[data-act=weiter]");
+}
+ok(wt, "Aufgabe «Tippe auf ein Meer» kam dran");
+if ((await ansicht(page)) === "runde") await page.click("[data-act=pause-runde]");
+await levelUpZu(page);
+if (await page.locator("[data-act=heim]").count()) await heim();
+await page.click("[data-act=probe-start]");
+await page.click("[data-act=probe-los]");
+let ep = 0;
+while ((await ansicht(page)) === "probe" && ep < 40) { await loese(page, { probe: true }); ep++; }
+ok((await ansicht(page)) === "probe-ende" && (await stand(page)).proben.erdkunde[0].prozent === 100, "Erdkunde-Probe mit 100 %");
+await heim();
+await keinPlatzhalter("Erdkunde");
 await page.click("[data-act=fach][data-arg=bio]");
 
 // ---------- Sicherung ----------
