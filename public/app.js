@@ -510,6 +510,12 @@
 
   // ---------- Bild mit Nummern ----------
   function figHtml(t, R, probe) {
+    if (t.fig.welt) {
+      // Weltkarte: ganze Kontinente und Meere sind antippbar, kein Zielen auf kleine Punkte
+      const offen = probe || R.status === "offen" || R.status === "tipp";
+      const zeige = !probe && (R.status === "loesung" || R.status === "richtig");
+      return `<figure class="fig welt-fig">${window.LN_KARTE ? window.LN_KARTE.svg({ markiert: t.fig.markiert, tippen: t.fig.tippen && offen, ziele: t.fig.ziele, falsch: probe ? [] : R.falsch, richtig: zeige && t.fig.tippen ? t.loesung : null, gewaehlt: probe ? R.antwort : null, aequator: true }) : ""}</figure>`;
+    }
     const k = rf().themen.flatMap((th) => th.karten).find((x) => x.id === t.fig.karte);
     if (!k) return "";
     const zeigeLoesung = R.status === "loesung" || R.status === "richtig";

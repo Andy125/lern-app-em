@@ -9,6 +9,11 @@
     "icons": "node tools/make-icons.mjs"
   },
   "devDependencies": {
-    "playwright": "1.65.0"
+    "d3-geo": "^3.1.2",
+    "playwright": "1.65.0",
+    "polygon-clipping": "^0.15.7",
+    "topojson-client": "^3.1.0",
+    "world-atlas": "^2.0.2",
+    "world-countries": "^5.1.0"
   }
 }

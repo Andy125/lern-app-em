@@ -2,7 +2,8 @@
 // Aufruf: node tools/test-logic.mjs
 import { ladeLogik, pruefer } from "./lade.mjs";
 
-const { L, FAECHER } = ladeLogik();
+const { L, FAECHER, ctx } = ladeLogik();
+const ctxWelt = () => ctx.LN_WELT;
 const { ok, ende } = pruefer("Logik");
 const SEEDS = 40;
 
@@ -28,6 +29,12 @@ for (const fach of FAECHER) {
       ok(!/\{hund/.test(loesungsFelder), `${K}: {hund} nicht in Lösungen oder Lücken`);
       ok(!/\{(?!hund3?\})[^}]*\}/.test(JSON.stringify([k.warum, k.merk, k.tipp, k.erklaerung, k.bedeutung, k.frage, k.typ === "vokabel" ? "" : k.satz, k.korrektur, k.titel, k.typ === "auftrag" ? k.text : ""])), `${K}: nur bekannte Platzhalter`);
       if (k.typ === "begriff") ok(k.begriff && k.bedeutung, `${K}: Begriff und Bedeutung`);
+      if (k.typ === "welt") {
+        const W = ctxWelt();
+        ok(Array.isArray(k.gebiete) && k.gebiete.length >= 3, `${K}: mind. 3 Gebiete`);
+        ok(new Set(k.gebiete.map((m) => m.nr)).size === k.gebiete.length && new Set(k.gebiete.map((m) => L.norm(m.begriff))).size === k.gebiete.length, `${K}: Nummern und Namen eindeutig`);
+        for (const m of k.gebiete) ok(W && W.land.concat(W.wasser).some((g) => g.nr === m.nr && g.d.length > 50), `${K}: Gebiet ${m.nr} (${m.begriff}) ist auf der Karte`);
+      }
       if (k.typ === "frage") {
         ok(k.frage && k.antwort && Array.isArray(k.falsch) && k.falsch.length >= 2, `${K}: Frage, Antwort, mind. 2 falsche`);
         ok(!k.falsch.some((x) => L.norm(x) === L.norm(k.antwort)), `${K}: richtige Antwort nicht unter den falschen`);
@@ -266,6 +273,8 @@ function erwartet(fach, teil, modus, t) {
     case "gruppe-wahl": { const x = L.gruppenListe(k)[teil.teil][0]; return Object.keys(k.gruppen).find((g) => k.gruppen[g].includes(x)); }
     case "bild-wahl": case "bild-schreiben": { const nr = Number((t.frage.match(/Nummer (\d+)/) || [])[1]); return k.marken.find((m) => m.nr === nr).begriff; }
     case "bild-tippen": { const b = t.frage.replace("Tippe auf: ", ""); return k.marken.find((m) => m.begriff === b).nr; }
+    case "welt-wahl": case "welt-schreiben": return k.gebiete.find((m) => m.nr === t.fig.markiert).begriff;
+    case "welt-tippen": { const b = t.frage.replace("Tippe auf: ", ""); return k.gebiete.find((m) => m.begriff === b).nr; }
     case "reihe": return k.schritte;
     case "en-de-wahl": return k.de;
     case "de-en-wahl": case "de-en-schreiben": return k.en;
@@ -368,7 +377,7 @@ for (const fach of FAECHER) {
       case "division": case "ergebnis": case "detektiv": break; // oben in pruefeMathe
       case "tippen":
         ok(L.check(t, t.loesung).ok, `${T}: richtige Stelle angenommen`);
-        for (const m of teil.karte.marken) if (m.nr !== t.loesung) ok(!L.check(t, m.nr).ok, `${T}: falsche Stelle ${m.nr} abgelehnt`);
+        for (const m of teil.karte.marken || teil.karte.gebiete) if (m.nr !== t.loesung) ok(!L.check(t, m.nr).ok, `${T}: falsche Stelle ${m.nr} abgelehnt`);
         break;
       default: ok(false, `${T}: unbekannte Art ${t.art}`);
     }
