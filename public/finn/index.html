@@ -35,7 +35,7 @@ button{font:inherit;color:inherit;touch-action:manipulation}
 </style>
 <header class="top">
 <h1>Finn im Leuchtpilzwald</h1>
-<p>13 Level durch acht Welten: Pilzwald, Kristallhöhle, Eis, Wolken, Giftsumpf, Dunkelwald, Vulkan und der Thron des Glibberkönigs.</p>
+<p>23 Level durch vierzehn Welten, vom Pilzwald über Eis, Wolken, Vulkan und Mond bis zu zwei Endgegnern.</p>
 </header>
 
 <style>
@@ -326,7 +326,7 @@ const LEVELS=[
   A.L(44,56);A.mp(46,9,3,0,2,.025);A.mp(51,8,3,0,2,.03,1.5);
   A.s(60,11,'R');A.s(64,11,'X');A.s(68,11,'^');A.s(69,11,'^');A.row(68,9,2,'*');
   A.L(73,79);A.C(74,10,2);A.C(77,9,2);
-  A.s(83,11,'M');A.s(87,11,'K');A.B(90,8,2,4);A.s(90,7,'X');
+  A.s(83,11,'M');A.s(87,11,'K');A.B(90,9,2,3);A.s(90,8,'X');
   A.L(94,108);A.mp(96,9,3,3,0,.025);A.mp(104,7,3,0,3,.02);A.s(100,5,'F');
   A.s(112,11,'R');A.s(116,11,'S');A.P(118,8,4);A.s(120,7,'H');A.L(124,127);A.s(131,11,'X');A.s(136,11,'R');A.s(144,11,'E')}},
  {name:'Thron des Glibberkönigs',th:'thron',hint:'Triff den König zehnmal',w:40,h:15,boss:1,cmd:A=>{
@@ -378,7 +378,7 @@ const LEVELS=[
   A.L(34,40);A.mp(35,9,3,1,0,.025);
   A.s(44,11,'K');A.P(46,9,2);A.B(48,7,4,5);A.s(51,6,'V');A.row(48,6,3,'*');A.s(56,11,'R');A.P(58,8,4);A.row(58,7,4,'*');A.s(62,11,'V');
   A.L(66,75);A.C(67,10,2);A.mp(71,8,2,0,2,.03);
-  A.s(80,11,'K');A.B(83,10,1,2);A.B(84,8,2,4);A.s(88,11,'V');A.B(90,6,2,6);A.row(90,5,2,'*');
+  A.s(80,11,'K');A.B(83,10,1,2);A.B(84,8,2,4);A.s(88,11,'V');A.P(87,9,2);A.B(90,7,2,5);A.row(90,6,2,'*');
   A.s(98,11,'X');A.s(102,11,'S');A.s(106,11,'V');A.B(110,9,2,3);A.s(114,11,'R');A.s(118,11,'V');A.row(120,10,4,'*');A.s(130,11,'E')}},
  {name:'Lawine',th:'eis',hint:'Lauf! Die Lawine kommt',w:170,h:15,scroll:.95,cmd:A=>{
   A.I(0,32);A.s(3,11,'P');A.row(8,11,6,'*',2);A.I(36,60);A.s(42,11,'^');A.B(48,10,2,2);A.row(48,9,2,'*');A.s(55,11,'R');
@@ -807,7 +807,7 @@ if(mlEl){const info=document.getElementById('mlInfo');
    if(m){const n=+m[1];if(n>=1&&n<=100){out[n-1]=m[2].trim().slice(0,40);seq=n}}else if(seq<100){out[seq]=line.slice(0,40);seq++}}
   LIST=out;try{localStorage.setItem('finn-merk-liste',JSON.stringify(LIST))}catch(e){}show();info.textContent+=' · gespeichert'});
  document.getElementById('mlStats').addEventListener('click',e=>{const b=e.currentTarget;if(b.dataset.sure){mstat={};try{localStorage.removeItem('finn-merk-stats')}catch(_){}b.textContent='Lernstand zurückgesetzt';delete b.dataset.sure}else{b.dataset.sure=1;b.textContent='Wirklich? Nochmal tippen'}})}
-window.__finn={go:i=>{unlock=LEVELS.length-1;startGame(i)},q:()=>quiz,g:()=>gates.length,get st(){return {state,lvl,x:p&&p.x,y:p&&p.y,hearts:p&&p.hearts,boss:boss&&boss.hp,keys:p&&p.keys,exitHidden:exit&&exit.hidden}}};
+window.__finn={tp:(x,y)=>{p.x=x*16+3;p.y=y*16+2;p.vx=p.vy=0},go:i=>{unlock=LEVELS.length-1;startGame(i)},q:()=>quiz,g:()=>gates.length,get st(){return {state,lvl,x:p&&p.x,y:p&&p.y,hearts:p&&p.hearts,boss:boss&&boss.hp,keys:p&&p.keys,exitHidden:exit&&exit.hidden}}};
 if(!EMBED&&'serviceWorker' in navigator&&location.hostname.endsWith('github.io')){navigator.serviceWorker.register('sw.js').catch(()=>{})}
 (document.fonts&&document.fonts.load?document.fonts.load('10px "Pixelify Sans"').catch(()=>{}):Promise.resolve()).then(()=>requestAnimationFrame(loop));
 }
