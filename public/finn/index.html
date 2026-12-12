@@ -92,7 +92,7 @@ kbd{font:600 13px "Pixelify Sans",monospace;background:var(--case2);border-radiu
 <script>
 {
 const W=320,H=180,T=16,fl=Math.floor;
-const CFG=window.FINN_CFG||{},MERK=!!CFG.merk,EMBED=!!CFG.embed;
+const CFG=window.FINN_CFG||{},EMBED=!!CFG.embed,SCHALTER=!!CFG.schalter;let MERK=!!CFG.merk;
 const cv=document.getElementById('game'),cx=cv.getContext('2d');
 cx.imageSmoothingEnabled=false;
 
@@ -365,7 +365,7 @@ const LEVELS=[
   A.G(0,20);A.s(2,11,'P');A.row(5,11,4,'*',2);A.B(21,2,2,10);A.s(18,11,'1');A.s(25,11,'2');
   A.G(21,44);A.s(30,11,'S');A.s(34,11,'M');A.s(42,11,'3');
   A.B(55,6,6,1);A.s(57,5,'4');A.row(56,4,4,'*');A.s(62,3,'F');
-  A.G(71,95);A.s(73,11,'K');A.s(78,11,'R');A.s(82,11,'5');A.B(84,3,10,1);A.B(84,4,1,8);A.B(93,4,1,8);A.s(86,11,'6');A.row(87,11,5,'*');A.s(91,10,'H');
+  A.G(71,95);A.s(73,11,'K');A.s(78,11,'R');A.s(82,11,'5');A.B(84,3,10,1);A.B(84,4,1,8);A.B(93,4,1,5);A.s(86,11,'6');A.row(87,11,5,'*');A.s(91,10,'H');
   A.G(96,129);A.s(100,11,'S');A.s(104,11,'X');A.L(108,112);A.mp(109,9,2,1,0,.03);A.s(116,11,'M');A.s(124,11,'E')}},
  {name:'Förderwerk',th:'werk',hint:'Förderbänder ziehen dich mit',w:130,h:15,cmd:A=>{
   A.G(0,14);A.s(2,11,'P');A.row(5,11,3,'*');
@@ -490,7 +490,7 @@ function toggleSw(s){const ns=1-sw,ch=ns===0?'r':'u';let blocked=false;overTiles
 /* ================= Merkliste und Zahlentore ================= */
 const RANGES=[{n:'Alle 1–100',a:1,b:100},{n:'1–20',a:1,b:20},{n:'21–30',a:21,b:30},{n:'31–40',a:31,b:40},{n:'41–50',a:41,b:50},{n:'51–60',a:51,b:60},{n:'61–70',a:61,b:70},{n:'71–80',a:71,b:80},{n:'81–90',a:81,b:90},{n:'91–100',a:91,b:100},{n:'Meine schwachen',weak:1}];
 let LIST=Array(100).fill(''),mstat={},rg=0,lastN=0;
-try{const s=JSON.parse(localStorage.getItem('finn-merk-liste')||'null');if(Array.isArray(s)&&s.some(Boolean))LIST=s.slice(0,100);else if(Array.isArray(CFG.list))LIST=CFG.list.slice(0,100);mstat=JSON.parse(localStorage.getItem('finn-merk-stats')||'{}')||{};rg=Math.min(RANGES.length-1,+localStorage.getItem('finn-merk-bereich')||0)}catch(e){if(Array.isArray(CFG.list))LIST=CFG.list.slice(0,100)}
+try{const s=JSON.parse(localStorage.getItem('finn-merk-liste')||'null');if(Array.isArray(s)&&s.some(Boolean))LIST=s.slice(0,100);else if(Array.isArray(CFG.list))LIST=CFG.list.slice(0,100);mstat=JSON.parse(localStorage.getItem('finn-merk-stats')||'{}')||{};rg=Math.min(RANGES.length-1,+localStorage.getItem('finn-merk-bereich')||0);if(SCHALTER){const v=localStorage.getItem('finn-zahlentore');MERK=v!=='aus'}}catch(e){if(Array.isArray(CFG.list))LIST=CFG.list.slice(0,100)}
 while(LIST.length<100)LIST.push('');
 const listCount=()=>LIST.filter(Boolean).length;
 function mpool(){const R=RANGES[rg];let a=[];for(let n=1;n<=100;n++)if(LIST[n-1])a.push(n);
@@ -624,9 +624,10 @@ function step(){
  const tp=tap;tap=null;
  if(state==='title'){tick++;
   let d=(E.l?-1:0)+(E.r?1:0);if(tp&&tp.x<.25)d=-1;if(tp&&tp.x>.75)d=1;
-  if(MERK&&E.t){rg=(rg+1)%RANGES.length;sfx('sel');try{localStorage.setItem('finn-merk-bereich',rg)}catch(e){}}
+  if(SCHALTER&&E.t){if(!MERK){MERK=true;rg=0}else if(rg<RANGES.length-1)rg++;else MERK=false;sfx('sel');try{localStorage.setItem('finn-merk-bereich',rg);localStorage.setItem('finn-zahlentore',MERK?'an':'aus')}catch(e){}}
+  else if(MERK&&E.t){rg=(rg+1)%RANGES.length;sfx('sel');try{localStorage.setItem('finn-merk-bereich',rg)}catch(e){}}
   else if(d){const n=Math.max(0,Math.min(unlock,sel+d));if(n!==sel){sel=n;art=themeArt(LEVELS[sel].th);sfx('sel')}}
-  else if(E.j||(!MERK&&E.t)||tp)startGame(sel)}
+  else if(E.j||(!MERK&&!SCHALTER&&E.t)||tp)startGame(sel)}
  else if(state==='quiz'){tick++;const q=quiz;if(E.l)q.sel=(q.sel+2)%3;if(E.r)q.sel=(q.sel+1)%3;let pk=E.j||E.t?q.sel:-1;
   if(tp){const X=tp.x*W,Y=tp.y*H;for(let i=0;i<3;i++){const r=optRect(i);if(X>=r.x&&X<=r.x+r.w&&Y>=r.y-2&&Y<=r.y+r.h+2)pk=i}}
   if(pk>=0)answerQuiz(pk)}
@@ -776,7 +777,8 @@ function drawTitle(){const ox=Math.round(tick*.4);bg(ox,60);fx(ox);
  const f=fl(tick/8)%2?'run1':'run2';cx.drawImage(fox[f][1],W/2-30,96,60,66);
  cx.fillStyle='rgba(12,8,30,.45)';cx.fillRect(0,8,W,84);
  txt('Finn',W/2,8,'center','#5ff2c4',40);txt(MERK?'Zahlentore-Edition':'im Leuchtpilzwald',W/2,50,'center','#fff',13);
- if(MERK){cx.fillStyle='rgba(12,8,30,.6)';cx.fillRect(0,92,W,14);txt(listCount()?'Merkbereich: '+RANGES[rg].n+'  ·  Samen wechselt':'Merkliste unten auf der Seite eintragen',W/2,94,'center',listCount()?'#5ff2c4':'#ff9ab0',9)}
+ if(SCHALTER&&!MERK){cx.fillStyle='rgba(12,8,30,.6)';cx.fillRect(0,92,W,14);txt('Zahlentore: aus  ·  Samen schaltet ein',W/2,94,'center','#b9b0dc',9)}
+ if(MERK){cx.fillStyle='rgba(12,8,30,.6)';cx.fillRect(0,92,W,14);txt(listCount()?'Zahlentore: '+RANGES[rg].n+'  ·  Samen wechselt':'Merkliste unten auf der Seite eintragen',W/2,94,'center',listCount()?'#5ff2c4':'#ff9ab0',9)}
  const L_=LEVELS[sel];txt((sel>0?'◀  ':'    ')+'Level '+(sel+1)+' · '+L_.name+(sel<unlock?'  ▶':'    '),W/2,70,'center','#ffd166',11);
  if(fl(tick/30)%2)txt('Springen oder Tippen zum Starten',W/2,84,'center','#b9b0dc',9);
  if(best&&!EMBED)txt('Bestwert '+best,W-6,H-12,'right','#ffffff',9);txt(`${unlock+1} von ${LEVELS.length} Leveln frei`,6,H-12,'left','#ffffff',9)}
@@ -807,7 +809,7 @@ if(mlEl){const info=document.getElementById('mlInfo');
    if(m){const n=+m[1];if(n>=1&&n<=100){out[n-1]=m[2].trim().slice(0,40);seq=n}}else if(seq<100){out[seq]=line.slice(0,40);seq++}}
   LIST=out;try{localStorage.setItem('finn-merk-liste',JSON.stringify(LIST))}catch(e){}show();info.textContent+=' · gespeichert'});
  document.getElementById('mlStats').addEventListener('click',e=>{const b=e.currentTarget;if(b.dataset.sure){mstat={};try{localStorage.removeItem('finn-merk-stats')}catch(_){}b.textContent='Lernstand zurückgesetzt';delete b.dataset.sure}else{b.dataset.sure=1;b.textContent='Wirklich? Nochmal tippen'}})}
-window.__finn={tp:(x,y)=>{p.x=x*16+3;p.y=y*16+2;p.vx=p.vy=0},go:i=>{unlock=LEVELS.length-1;startGame(i)},q:()=>quiz,g:()=>gates.length,get st(){return {state,lvl,x:p&&p.x,y:p&&p.y,hearts:p&&p.hearts,boss:boss&&boss.hp,keys:p&&p.keys,exitHidden:exit&&exit.hidden}}};
+window.__finn={maps:()=>LEVELS.map(d=>{const r=build(d.w,d.h,d.cmd);return {name:d.name,g:r.g.map(x=>x.join('')),m:r.movers.map(m=>({x0:m.x0,y0:m.y0,w:m.w,dx:m.dx,dy:m.dy})),grav:d.grav||.32,jv:d.jv||6.1}}),tp:(x,y)=>{p.x=x*16+3;p.y=y*16+2;p.vx=p.vy=0},go:i=>{unlock=LEVELS.length-1;startGame(i)},q:()=>quiz,g:()=>gates.length,get st(){return {state,lvl,x:p&&p.x,y:p&&p.y,hearts:p&&p.hearts,boss:boss&&boss.hp,keys:p&&p.keys,exitHidden:exit&&exit.hidden}}};
 if(!EMBED&&'serviceWorker' in navigator&&location.hostname.endsWith('github.io')){navigator.serviceWorker.register('sw.js').catch(()=>{})}
 (document.fonts&&document.fonts.load?document.fonts.load('10px "Pixelify Sans"').catch(()=>{}):Promise.resolve()).then(()=>requestAnimationFrame(loop));
 }
