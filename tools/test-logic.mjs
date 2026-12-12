@@ -465,7 +465,9 @@ for (const roh of [null, undefined, "kaputt", 42, [], { muenzen: "abc" }, { fort
   ok(new Set(zub.map((d) => d.id)).size === zub.length && new Set(zim.map((d) => d.id)).size === zim.length, "jede Sache nur einmal im Laden");
   ok(zub.every((d) => d.platz) && zub.every((d) => d.preis >= 30) && zim.every((d) => d.preis >= 25), "jedes Outfit-Teil hat eine Körperstelle, nichts ist geschenkt");
   const summe = zub.concat(zim).reduce((a, d) => a + d.preis, 0) + L.FREUNDE.reduce((a, f) => a + f.preis, 0);
-  ok(summe > 8000, `alles zusammen kostet viel (${summe} Münzen), das reicht für viele Wochen`);
+  ok(summe > 7000, `alles zusammen kostet viel (${summe} Münzen), das reicht für viele Wochen`);
+  const fsum = L.FREUNDE.reduce((a, f) => a + f.preis, 0);
+  ok(fsum <= 2000 && L.FREUNDE.every((f, i) => f.preis >= 50 && (i === 0 || f.preis > L.FREUNDE[i - 1].preis)), `Hundefreunde günstiger, aber nicht geschenkt (${fsum} Münzen für alle zwölf)`);
   ok(L.FREUNDE.length === 12 && L.FREUNDE.every((f) => f.name && f.rasse && f.fakt && f.trick && f.motto), "zwölf Hundefreunde mit Steckbrief");
   const s = L.defaults(); s.tier = { art: "hund", name: "X" }; s.muenzen = 5000;
   ok(L.kaufe(s, "krone").grund === "bedingung" && s.muenzen === 5000, "Krone erst ab Level 8, auch mit genug Münzen");
@@ -475,12 +477,12 @@ for (const roh of [null, undefined, "kaputt", 42, [], { muenzen: "abc" }, { fort
   ok(L.kaufe(s, "pulli").ok && L.kaufe(s, "hoodie").ok && s.traegt.includes("hoodie") && !s.traegt.includes("pulli") && s.traegt.includes("partyhut"), "Hoodie ersetzt den Pulli, der Hut bleibt");
   ok(L.kaufe(s, "fotowand").grund === "bedingung", "Fotowand erst mit drei Hundefreunden");
   // Einladen
-  const g = L.defaults(); g.muenzen = 70;
+  const g = L.defaults(); g.muenzen = 40;
   ok(!L.einladen(g, "lotte", "2026-11-27").ok && !g.freunde.lotte, "zu wenig Münzen: niemand kommt");
   g.muenzen = 500;
   ok(!L.einladen(g, "berta", "2026-11-27").ok, "Berner Sennenhund erst ab Level 10");
-  ok(L.einladen(g, "lotte", "2026-11-27").ok && g.muenzen === 420 && g.besuch === "lotte", "Dackel eingeladen, kommt sofort zu Besuch");
-  ok(!L.einladen(g, "lotte", "2026-11-27").ok && g.muenzen === 420, "niemand doppelt einladen");
+  ok(L.einladen(g, "lotte", "2026-11-27").ok && g.muenzen === 450 && g.besuch === "lotte", "Dackel eingeladen, kommt sofort zu Besuch");
+  ok(!L.einladen(g, "lotte", "2026-11-27").ok && g.muenzen === 450, "niemand doppelt einladen");
   // Freundschaft wächst einmal pro Tag mit geschaffter Mission
   const r1 = L.freundschaftsTag(g, "2026-11-27"), r2 = L.freundschaftsTag(g, "2026-11-27");
   ok(r1 && r1.herzen === 1 && r2 === null, "ein Herz pro Tag, nicht mehr");
@@ -579,6 +581,22 @@ for (const fach of FAECHER) {
   ok(L.planTag("2026-11-30", "2026-12-05", th, "2026-11-20").art === "lernen", "Start in der Zukunft: ab heute planen");
   for (const tag of p) ok(L.etappenFuer(tag).length >= 1, `Etappen für ${tag.art}`);
   ok(L.tageBis("2026-03-28", "2026-03-30") === 2 && L.plusTage("2026-10-24", 2) === "2026-10-26", "Datum über Zeitumstellung");
+}
+
+// ---------- Finn im Leuchtpilzwald ----------
+{
+  const alt = L.migrate({ v: 2, tokens: 2, spiele: { run: { best: 50, runden: 3 } } });
+  ok(alt.spiele.finn && alt.spiele.finn.stufe === 0 && alt.spiele.finn.best === 0 && alt.spiele.run.best === 50, "alter Stand ohne Finn läuft weiter, Finn startet bei Level 1");
+  const kaputt = L.migrate({ spiele: { finn: { best: "x", runden: -3, stufe: 999 } } });
+  ok(kaputt.spiele.finn.stufe === L.FINN_LEVEL - 1 && kaputt.spiele.finn.runden === 0 && kaputt.spiele.finn.best === 0, "kaputte Finn-Werte werden repariert");
+  const s = L.defaults(); s.tokens = 1;
+  ok(L.spielStart(s, "finn", "2026-12-12").ok && s.tokens === 0 && s.spiele.finn.runden === 1, "ein Finn-Level kostet einen Token");
+  ok(L.finnGeschafft(s, 0) && s.spiele.finn.stufe === 1, "Level 1 geschafft: Level 2 ist frei");
+  ok(!L.finnGeschafft(s, 0) && s.spiele.finn.stufe === 1, "ein altes Level noch mal schaffen ändert nichts");
+  L.finnGeschafft(s, 22);
+  ok(s.spiele.finn.stufe === L.FINN_LEVEL - 1, "nach dem letzten Level bleibt es beim letzten Level");
+  const wieder = L.migrate(JSON.parse(JSON.stringify(s)));
+  ok(wieder.spiele.finn.stufe === L.FINN_LEVEL - 1, "Finn-Fortschritt übersteht Speichern und Laden");
 }
 
 ende();

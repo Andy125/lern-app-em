@@ -542,3 +542,7 @@ body.ruhig *, body.ruhig *::before, body.ruhig *::after { animation: none !impor
 .album-punkt { width: 34px; height: 34px; border-radius: 50%; display: inline-flex; align-items: center; justify-content: center; font-weight: 800; background: var(--flaeche2); margin-bottom: 4px; }
 .weltkarte .karte-text.stadt { fill: #7a1f14; font-weight: 600; }
 @supports not (aspect-ratio: 1 / 1) { .zusatz > * + *, .album-karte > * + * { margin-top: 6px; } .album > * { margin: 0 10px 10px 0; } }
+
+/* Finn im Leuchtpilzwald: eigenes Spiel im Rahmen */
+.spiel-finn { display: flex; justify-content: center; }
+.finn-frame { display: block; width: 100%; max-width: 1100px; height: calc(100vh - 96px); height: calc(100dvh - 96px); min-height: 320px; border: 0; border-radius: 18px; background: #120d2b; box-shadow: var(--schatten); }

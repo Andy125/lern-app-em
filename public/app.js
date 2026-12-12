@@ -1116,7 +1116,7 @@
   }
 
   // ================= Spielhalle =================
-  const SPIELE = { tauchen: { name: () => "Tiefsee-Abenteuer", text: "Tauch durchs bunte Korallenriff bis in die dunkle Tiefsee. Entdecke Meerestiere, sammle Perlen und finde Schatztruhen. Luft holst du oben an der Oberfläche oder in den Blasen." }, kart: { name: () => "Turbo Kart", text: "Drei Runden gegen Katze, Fuchs und Hase. Fragezeichen-Kisten geben Turbo oder Matsch, Knochen machen schneller. Jeder Sieg macht die anderen ein bisschen stärker." }, sprung: { name: () => "Sky Jump", text: "Von Wolke zu Wolke nach oben, bis ins All. Federn katapultieren dich hoch, braune Wolken bröckeln." }, run: { name: () => `${tierName()} Run`, text: "Springen, Doppelsprung, Knochen sammeln. Wie weit kommst du?" } };
+  const SPIELE = { finn: { name: () => "Finn im Leuchtpilzwald", text: "Jump'n'Run mit Finn, dem kleinen Wüstenfuchs: 23 Level von Pilzwald über Eis und Wolken bis in den Vulkan, mit zwei Endgegnern. Ein Token ist ein Level. Schaffst du es, ist das nächste frei." }, tauchen: { name: () => "Tiefsee-Abenteuer", text: "Tauch durchs bunte Korallenriff bis in die dunkle Tiefsee. Entdecke Meerestiere, sammle Perlen und finde Schatztruhen. Luft holst du oben an der Oberfläche oder in den Blasen." }, kart: { name: () => "Turbo Kart", text: "Drei Runden gegen Katze, Fuchs und Hase. Fragezeichen-Kisten geben Turbo oder Matsch, Knochen machen schneller. Jeder Sieg macht die anderen ein bisschen stärker." }, sprung: { name: () => "Sky Jump", text: "Von Wolke zu Wolke nach oben, bis ins All. Federn katapultieren dich hoch, braune Wolken bröckeln." }, run: { name: () => `${tierName()} Run`, text: "Springen, Doppelsprung, Knochen sammeln. Wie weit kommst du?" } };
   function spielhalle() {
     const rest = Math.max(0, S.einst.spieleProTag - (tagLesen().spiele || 0));
     const sperre = !S.einst.spieleProTag ? "Die Spielhalle ist gerade ausgeschaltet." : S.freispiele ? "" : !S.tokens ? `Keine Tokens. Hol dir welche in der Mission: ${L.tokenNoetig(S.einst.etappe)} von ${S.einst.etappe} auf Anhieb richtig.` : !rest ? "Für heute ist die Spielhalle zu. Morgen geht es weiter." : "";
@@ -1125,7 +1125,7 @@
       ${S.freispiele && S.einst.spieleProTag ? `<p class="freispiel-text">🎮 Du hast ${S.freispiele === 1 ? "ein Freispiel" : S.freispiele + " Freispiele"} aus Zusatzaufgaben. Die nächste Runde kostet nichts!</p>` : ""}
       <p class="leise">Eine Runde kostet einen Token. ${S.einst.spieleProTag ? `Heute noch ${rest} ${rest === 1 ? "Runde" : "Runden"}.` : ""}</p>
       ${sperre ? `<p class="hinweis">${sperre}</p>` : ""}
-      ${Object.keys(SPIELE).map((art) => `<article class="spiel-karte"><div><h2>${esc(SPIELE[art].name())}</h2><p>${SPIELE[art].text}</p><p>Rekord: <b>${S.spiele[art].best}</b>${art === "kart" ? ` · Siege: <b>${S.spiele.kart.siege || 0}</b>` : ""}${art === "tauchen" && window.LN_TAUCHEN ? ` · Entdeckt: <b>${S.spiele.tauchen.entdeckt.length} von ${window.LN_TAUCHEN.TIERE.length}</b>` : ""}</p>${art === "tauchen" ? `<button class="btn leise-btn" data-act="album">🐠 Meeres-Album ansehen</button>` : ""}</div><button class="btn haupt gross" data-act="spiel-start" data-arg="${art}" ${sperre ? "disabled" : ""}>Spielen</button></article>`).join("")}
+      ${Object.keys(SPIELE).map((art) => `<article class="spiel-karte"><div><h2>${esc(SPIELE[art].name())}</h2><p>${SPIELE[art].text}</p><p>Rekord: <b>${S.spiele[art].best}</b>${art === "kart" ? ` · Siege: <b>${S.spiele.kart.siege || 0}</b>` : ""}${art === "finn" ? ` · Freie Level: <b>${S.spiele.finn.stufe + 1} von ${L.FINN_LEVEL}</b>` : ""}${art === "tauchen" && window.LN_TAUCHEN ? ` · Entdeckt: <b>${S.spiele.tauchen.entdeckt.length} von ${window.LN_TAUCHEN.TIERE.length}</b>` : ""}</p>${art === "tauchen" ? `<button class="btn leise-btn" data-act="album">🐠 Meeres-Album ansehen</button>` : ""}</div><button class="btn haupt gross" data-act="spiel-start" data-arg="${art}" ${sperre ? "disabled" : ""}>Spielen</button></article>`).join("")}
       <p class="regel">Tokens gibt es für jede Etappe mit ${L.tokenNoetig(S.einst.etappe)} von ${S.einst.etappe} auf Anhieb richtig, für jede geschaffte Mission und für Probe-Arbeiten ab 80 %.</p>
     </main>`;
   }
@@ -1145,6 +1145,7 @@
     if (art === "sprung") return `${kopfzeile}<main class="spiel spiel-sprung"><div class="sprung-platz"><canvas class="spielfeld" aria-label="Spielfeld"></canvas></div>
       <div class="steuerung"><button data-spiel="links" aria-label="Nach links">◀</button><span class="sprung-info"><b id="hud-hoehe">0 m</b><small id="hud-zeit">3:00</small></span><button data-spiel="rechts" aria-label="Nach rechts">▶</button></div>
       <p class="leise klein mitte-text">Halte links oder rechts gedrückt, auf dem Spielfeld oder mit den Knöpfen.</p></main>`;
+    if (art === "finn") return `${kopfzeile}<main class="spiel spiel-finn"><iframe class="finn-frame" src="finn/index.html?unlock=${S.spiele.finn.stufe}&level=${S.spiele.finn.stufe}" title="Finn im Leuchtpilzwald"></iframe></main>`;
     if (art === "tauchen") return `${kopfzeile}<main class="spiel spiel-tauchen"><div class="tauch-platz"><canvas class="spielfeld" aria-label="Spielfeld"></canvas></div>
       <p class="leise klein mitte-text">Finger aufs Wasser legen: Dorthin schwimmst du. Schwimm nah an ein Tier mit «?», dann hast du es entdeckt. Vorsicht vor Quallen!</p></main>`;
     if (art === "kart") return `${kopfzeile}<main class="spiel spiel-kart"><div class="run-platz"><canvas class="spielfeld" aria-label="Spielfeld"></canvas></div>
@@ -1163,6 +1164,26 @@
     const box = app.querySelector(".spiel"); if (!box || spielCtrl) return;
     ui.spielNeu = false;
     const art = ui.spielArt, A = TIER.ARTEN[S.tier.art] || {};
+    if (art === "finn") {
+      // Finn läuft in einem eigenen Rahmen und meldet seinen Stand per Nachricht
+      let stand = { punkte: 0, beeren: 0, level: S.spiele.finn.stufe, geschafft: false, name: "" }, aus = false;
+      const hoer = (e) => {
+        if (e.origin !== location.origin || !e.data || typeof e.data.finn !== "string") return;
+        const d = e.data; stand = { punkte: Math.max(0, Math.floor(Number(d.punkte) || 0)), beeren: Math.max(0, Math.floor(Number(d.beeren) || 0)), level: Math.max(0, Math.min(L.FINN_LEVEL - 1, Math.floor(Number(d.level) || 0))), geschafft: !!d.geschafft, name: String(d.name || "").slice(0, 40) };
+        const el = document.getElementById("hud-punkte"); if (el) el.textContent = stand.punkte;
+        if (d.finn === "ende") fertig();
+      };
+      const fertig = () => {
+        if (aus) return; aus = true; window.removeEventListener("message", hoer);
+        const neu = stand.geschafft && L.finnGeschafft(S, stand.level);
+        const fr = box.querySelector("iframe"); if (fr) fr.remove();
+        spielVorbei("finn", Object.assign({}, stand, { neu }));
+      };
+      window.addEventListener("message", hoer);
+      spielCtrl = { ende: fertig, stopp: () => { aus = true; window.removeEventListener("message", hoer); } };
+      const fr = box.querySelector("iframe"); if (fr) fr.addEventListener("load", () => { try { fr.contentWindow.focus(); } catch (e) { /* egal */ } });
+      return;
+    }
     if (art === "tauchen") {
       spielCtrl = window.LN_TAUCHEN.starte(box, {
         seed: zufall(), manuell: !!TEST.spielManuell, figur: "hund", entdeckt: S.spiele.tauchen.entdeckt,
@@ -1191,9 +1212,9 @@
     const rest = Math.max(0, S.einst.spieleProTag - (tagLesen().spiele || 0));
     const geht = S.einst.spieleProTag && ((S.tokens > 0 && rest > 0) || S.freispiele > 0);
     const tName = (id) => { const x = window.LN_TAUCHEN && window.LN_TAUCHEN.TIERE.find((t) => t.id === id); return x ? x.name : id; };
-    const grund = ui.spielAbbruch ? "Spiel beendet." : art === "tauchen" ? (erg.grund === "luft" ? "Die Luft ist alle, ab nach oben!" : "Zeit um, auftauchen!") : erg.zeitUm ? "Zeit um." : art === "kart" ? (erg.platz === 1 ? "Sieg! Platz 1." : `Platz ${erg.platz} von 4.`) : art === "sprung" ? "Abgestürzt." : erg.grund === "grube" ? "In die Grube gefallen." : "Zusammengestoßen.";
+    const grund = art === "finn" ? (erg.geschafft ? "Level geschafft!" : ui.spielAbbruch ? "Spiel beendet." : "Diesmal nicht geschafft. Beim nächsten Mal klappt es!") : ui.spielAbbruch ? "Spiel beendet." : art === "tauchen" ? (erg.grund === "luft" ? "Die Luft ist alle, ab nach oben!" : "Zeit um, auftauchen!") : erg.zeitUm ? "Zeit um." : art === "kart" ? (erg.platz === 1 ? "Sieg! Platz 1." : `Platz ${erg.platz} von 4.`) : art === "sprung" ? "Abgestürzt." : erg.grund === "grube" ? "In die Grube gefallen." : "Zusammengestoßen.";
     const el = document.createElement("div"); el.className = "spiel-ende";
-    el.innerHTML = `<div class="dialog" role="dialog" aria-label="Ergebnis"><p class="leise">${grund}</p><div class="zahl">${erg.punkte}</div><p>${r.rekord ? "Neuer Rekord!" : `Rekord: ${S.spiele[art].best}`}</p>${art === "tauchen" ? `<p class="leise">${erg.perlen} Perlen, ${erg.schaetze} ${erg.schaetze === 1 ? "Schatztruhe" : "Schatztruhen"}</p>${erg.neu.length ? `<p class="freispiel-text">Neu entdeckt: ${esc(erg.neu.map(tName).join(", "))}</p>` : ""}<p class="leise">Im Album: ${S.spiele.tauchen.entdeckt.length} von ${window.LN_TAUCHEN.TIERE.length} Meerestieren</p>` : `<p class="leise">${art === "sprung" ? `${erg.hoehe} m hoch, ` : ""}${art === "kart" && erg.zeit ? `${erg.zeit.toFixed(1).replace(".", ",")} Sekunden, ` : ""}${erg.knochen} Knochen gesammelt</p>`}
+    el.innerHTML = `<div class="dialog" role="dialog" aria-label="Ergebnis"><p class="leise">${grund}</p><div class="zahl">${erg.punkte}</div><p>${r.rekord ? "Neuer Rekord!" : `Rekord: ${S.spiele[art].best}`}</p>${art === "tauchen" ? `<p class="leise">${erg.perlen} Perlen, ${erg.schaetze} ${erg.schaetze === 1 ? "Schatztruhe" : "Schatztruhen"}</p>${erg.neu.length ? `<p class="freispiel-text">Neu entdeckt: ${esc(erg.neu.map(tName).join(", "))}</p>` : ""}<p class="leise">Im Album: ${S.spiele.tauchen.entdeckt.length} von ${window.LN_TAUCHEN.TIERE.length} Meerestieren</p>` : art === "finn" ? `<p class="leise">Level ${erg.level + 1}${erg.name ? ": " + esc(erg.name) : ""} · ${erg.beeren} Beeren gesammelt</p>${erg.neu ? `<p class="freispiel-text">Level ${erg.level + 2} ist jetzt frei!</p>` : erg.geschafft && erg.level >= L.FINN_LEVEL - 1 ? `<p class="freispiel-text">Alle ${L.FINN_LEVEL} Level geschafft. Wahnsinn!</p>` : ""}` : `<p class="leise">${art === "sprung" ? `${erg.hoehe} m hoch, ` : ""}${art === "kart" && erg.zeit ? `${erg.zeit.toFixed(1).replace(".", ",")} Sekunden, ` : ""}${erg.knochen} Knochen gesammelt</p>`}
       <div class="knopfzeile" style="justify-content:center">${geht ? `<button class="btn haupt" data-act="spiel-start" data-arg="${art}">Noch mal (${S.freispiele ? "Freispiel" : "1 Token"})</button>` : ""}<button class="btn" data-act="spielhalle">Spielhalle</button></div></div>`;
     box.appendChild(el);
     spielCtrl = null;

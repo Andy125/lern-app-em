@@ -955,7 +955,7 @@
       punkte: 0, // XP
       tokens: 0, // Spiel-Tokens für die Spielhalle
       freispiele: 0, // für geschaffte Zusatzaufgaben: sofort spielen, ohne Token und ohne Tageslimit
-      spiele: { run: { best: 0, runden: 0 }, sprung: { best: 0, runden: 0 }, kart: { best: 0, runden: 0, siege: 0 }, tauchen: { best: 0, runden: 0, entdeckt: [] }, bloecke: { best: 0, runden: 0 } }, // bloecke: altes Spiel, bleibt für alte Stände
+      spiele: { run: { best: 0, runden: 0 }, sprung: { best: 0, runden: 0 }, kart: { best: 0, runden: 0, siege: 0 }, tauchen: { best: 0, runden: 0, entdeckt: [] }, finn: { best: 0, runden: 0, stufe: 0 }, bloecke: { best: 0, runden: 0 } }, // bloecke: altes Spiel, bleibt für alte Stände; finn.stufe: höchstes freies Level (0 = Level 1)
       theme: "nacht",
       gefuettert: 0,
       besitz: [], // gekaufte Dinge (Zubehör und Zimmer)
@@ -989,7 +989,7 @@
     s.punkte = Math.floor(zahl(raw.punkte, 0, 0));
     s.tokens = Math.floor(zahl(raw.tokens, 0, 0, 99));
     s.freispiele = Math.floor(zahl(raw.freispiele, 0, 0, 20));
-    if (istObj(raw.spiele)) for (const a of ["run", "sprung", "kart", "tauchen", "bloecke"]) if (istObj(raw.spiele[a])) { s.spiele[a] = { best: Math.floor(zahl(raw.spiele[a].best, 0, 0)), runden: Math.floor(zahl(raw.spiele[a].runden, 0, 0)) }; if (a === "kart") s.spiele.kart.siege = Math.floor(zahl(raw.spiele.kart.siege, 0, 0)); }
+    if (istObj(raw.spiele)) for (const a of ["run", "sprung", "kart", "tauchen", "finn", "bloecke"]) if (istObj(raw.spiele[a])) { s.spiele[a] = { best: Math.floor(zahl(raw.spiele[a].best, 0, 0)), runden: Math.floor(zahl(raw.spiele[a].runden, 0, 0)) }; if (a === "kart") s.spiele.kart.siege = Math.floor(zahl(raw.spiele.kart.siege, 0, 0)); if (a === "finn") s.spiele.finn.stufe = Math.floor(zahl(raw.spiele.finn.stufe, 0, 0, FINN_LEVEL - 1)); }
     // Tauchen: entdeckte Meerestiere (Kennungen aus tauchen.js), ohne Doppelte
     s.spiele.tauchen.entdeckt = istObj(raw.spiele) && istObj(raw.spiele.tauchen) && Array.isArray(raw.spiele.tauchen.entdeckt) ? [...new Set(raw.spiele.tauchen.entdeckt.filter((x) => typeof x === "string" && /^[a-z]{2,20}$/.test(x)))].slice(0, 60) : [];
     if (typeof raw.theme === "string" && THEMES.some((t) => t.id === raw.theme)) s.theme = raw.theme;
@@ -1240,34 +1240,34 @@
       ],
     },
   };
-  // Hundefreunde: einladen kostet Münzen und klappt erst, wenn etwas geschafft ist. Danach stehen sie im
+  // Hundefreunde: einladen kostet Münzen (seit Version 10 rund 40 % günstiger) und klappt erst, wenn etwas geschafft ist. Danach stehen sie im
   // Hundefreundebuch und können zu Besuch kommen. Jeder Tag mit geschaffter Mission, an dem ein Freund zu Besuch ist,
   // bringt ein Freundschaftsherz. Bei 5 Herzen: beste Freunde und ein Geschenk.
   // «fakt» ist geprüftes Wissen zur Rasse, der Rest ist ausgedacht und zum Spaß.
   const FREUNDE = [
-    { id: "lotte", name: "Lotte", rasse: "Dackel", preis: 80, bed: null, look: { fell: "#8b4a24", hell: "#b8723f", dunkel: "#5e2f14", ohren: "lang", klein: 0.9, lang: true },
+    { id: "lotte", name: "Lotte", rasse: "Dackel", preis: 50, bed: null, look: { fell: "#8b4a24", hell: "#b8723f", dunkel: "#5e2f14", ohren: "lang", klein: 0.9, lang: true },
       spiel: "Buddeln im Sandkasten", leckerli: "Karottenstückchen", trick: "Rolle rückwärts (fast)", motto: "Klein, aber mutig!", fakt: "Dackel wurden gezüchtet, um Dachse in ihrem Bau aufzuspüren. Daher kommt auch der Name." },
-    { id: "pepe", name: "Pepe", rasse: "Mops", preis: 120, bed: { art: "missionen", wert: 3 }, look: { fell: "#e8c99a", hell: "#f3dcb8", dunkel: "#3b3030", ohren: "kipp", maske: "#3b3030", klein: 0.85 },
+    { id: "pepe", name: "Pepe", rasse: "Mops", preis: 70, bed: { art: "missionen", wert: 3 }, look: { fell: "#e8c99a", hell: "#f3dcb8", dunkel: "#3b3030", ohren: "kipp", maske: "#3b3030", klein: 0.85 },
       spiel: "Schnarch-Wettbewerb", leckerli: "Apfelscheiben", trick: "Pfote geben", motto: "Erst ein Nickerchen, dann die Welt.", fakt: "Möpse stammen ursprünglich aus China." },
-    { id: "nala", name: "Nala", rasse: "Husky", preis: 150, bed: { art: "level", wert: 3 }, look: { fell: "#6f7782", hell: "#f4f4f4", dunkel: "#3e444c", ohren: "spitz", maske: "husky", augen: "#5aa9e6" },
+    { id: "nala", name: "Nala", rasse: "Husky", preis: 90, bed: { art: "level", wert: 3 }, look: { fell: "#6f7782", hell: "#f4f4f4", dunkel: "#3e444c", ohren: "spitz", maske: "husky", augen: "#5aa9e6" },
       spiel: "Im Schnee wälzen", leckerli: "Fischhäppchen", trick: "Heulen auf Kommando", motto: "Je kälter, desto besser.", fakt: "Huskys stammen aus Sibirien. Sie ziehen Schlitten und halten große Kälte aus." },
-    { id: "fiete", name: "Fiete", rasse: "Corgi", preis: 180, bed: { art: "auftraege", wert: 2 }, look: { fell: "#d9822b", hell: "#fff4e6", dunkel: "#a55a17", ohren: "spitz", klein: 0.85, bauchWeiss: true },
+    { id: "fiete", name: "Fiete", rasse: "Corgi", preis: 110, bed: { art: "auftraege", wert: 2 }, look: { fell: "#d9822b", hell: "#fff4e6", dunkel: "#a55a17", ohren: "spitz", klein: 0.85, bauchWeiss: true },
       spiel: "Ball hüten", leckerli: "Käsewürfel", trick: "Männchen machen", motto: "Kurze Beine, großes Herz.", fakt: "Corgis kommen aus Wales und wurden zum Hüten von Rindern eingesetzt." },
-    { id: "luna", name: "Luna", rasse: "Dalmatiner", preis: 220, bed: { art: "serie", wert: 5 }, look: { fell: "#fafafa", hell: "#ffffff", dunkel: "#222222", ohren: "haengend", flecken: true },
+    { id: "luna", name: "Luna", rasse: "Dalmatiner", preis: 130, bed: { art: "serie", wert: 5 }, look: { fell: "#fafafa", hell: "#ffffff", dunkel: "#222222", ohren: "haengend", flecken: true },
       spiel: "Wettrennen", leckerli: "Hühnchen", trick: "Slalom durch die Beine", motto: "Jeder Punkt ist einzigartig.", fakt: "Dalmatiner-Welpen kommen fast ganz weiß auf die Welt. Die Punkte erscheinen erst in den ersten Wochen." },
-    { id: "bruno", name: "Bruno", rasse: "Bernhardiner", preis: 250, bed: { art: "richtig", wert: 150 }, look: { fell: "#b5521b", hell: "#ffffff", dunkel: "#6b2d0c", ohren: "haengend", gross: 1.12, bauchWeiss: true, maske: "#6b2d0c" },
+    { id: "bruno", name: "Bruno", rasse: "Bernhardiner", preis: 150, bed: { art: "richtig", wert: 150 }, look: { fell: "#b5521b", hell: "#ffffff", dunkel: "#6b2d0c", ohren: "haengend", gross: 1.12, bauchWeiss: true, maske: "#6b2d0c" },
       spiel: "Kuscheln im Schnee", leckerli: "Kauknochen", trick: "Ganz still sitzen", motto: "Ich bin da, wenn du mich brauchst.", fakt: "Bernhardiner sind nach dem Hospiz am Großen Sankt Bernhard in den Schweizer Alpen benannt. Dort halfen sie, Menschen im Schnee zu finden." },
-    { id: "coco", name: "Coco", rasse: "Pudel", preis: 280, bed: { art: "probe", wert: 90 }, look: { fell: "#f3e5d0", hell: "#fff8ee", dunkel: "#c9b08c", ohren: "locken", locken: true },
+    { id: "coco", name: "Coco", rasse: "Pudel", preis: 170, bed: { art: "probe", wert: 90 }, look: { fell: "#f3e5d0", hell: "#fff8ee", dunkel: "#c9b08c", ohren: "locken", locken: true },
       spiel: "Planschen", leckerli: "Hundekekse", trick: "Tanzen auf zwei Beinen", motto: "Immer gut frisiert.", fakt: "Pudel holten früher Enten aus dem Wasser. «Pudeln» ist ein altes Wort für «im Wasser plantschen»." },
-    { id: "ole", name: "Ole", rasse: "Beagle", preis: 320, bed: { art: "level", wert: 6 }, look: { fell: "#c27a3a", hell: "#ffffff", dunkel: "#3b2a20", ohren: "lang", sattel: "#3b2a20", bauchWeiss: true },
+    { id: "ole", name: "Ole", rasse: "Beagle", preis: 190, bed: { art: "level", wert: 6 }, look: { fell: "#c27a3a", hell: "#ffffff", dunkel: "#3b2a20", ohren: "lang", sattel: "#3b2a20", bauchWeiss: true },
       spiel: "Spurensuche", leckerli: "Alles, was er findet", trick: "Leckerli erschnüffeln", motto: "Meine Nase weiß mehr.", fakt: "Beagles haben eine sehr feine Nase. Manche arbeiten deshalb am Flughafen und erschnüffeln verbotene Lebensmittel im Gepäck." },
-    { id: "kalle", name: "Kalle", rasse: "Border Collie", preis: 360, bed: { art: "missionen", wert: 15 }, look: { fell: "#262626", hell: "#ffffff", dunkel: "#111111", ohren: "kipp", bauchWeiss: true, blesse: true },
+    { id: "kalle", name: "Kalle", rasse: "Border Collie", preis: 210, bed: { art: "missionen", wert: 15 }, look: { fell: "#262626", hell: "#ffffff", dunkel: "#111111", ohren: "kipp", bauchWeiss: true, blesse: true },
       spiel: "Frisbee", leckerli: "Rindfleischstreifen", trick: "Zehn Spielzeuge beim Namen kennen", motto: "Gib mir eine Aufgabe!", fakt: "Border Collies hüten Schafe und gelten als besonders lernfreudig." },
-    { id: "sunny", name: "Sunny", rasse: "Golden Retriever", preis: 400, bed: { art: "richtig", wert: 500 }, look: { fell: "#e3b25c", hell: "#f6d79a", dunkel: "#b8862f", ohren: "haengend" },
+    { id: "sunny", name: "Sunny", rasse: "Golden Retriever", preis: 230, bed: { art: "richtig", wert: 500 }, look: { fell: "#e3b25c", hell: "#f6d79a", dunkel: "#b8862f", ohren: "haengend" },
       spiel: "Stöckchen holen", leckerli: "Erdnussbutter-Kekse", trick: "Zeitung bringen", motto: "Jeder ist mein Freund.", fakt: "Golden Retriever stammen aus Schottland. «Retrieve» ist Englisch und heißt «zurückbringen»." },
-    { id: "tiny", name: "Tiny", rasse: "Chihuahua", preis: 450, bed: { art: "serie", wert: 14 }, look: { fell: "#e2b07a", hell: "#f7dcb9", dunkel: "#9c6a3a", ohren: "riesig", klein: 0.7 },
+    { id: "tiny", name: "Tiny", rasse: "Chihuahua", preis: 260, bed: { art: "serie", wert: 14 }, look: { fell: "#e2b07a", hell: "#f7dcb9", dunkel: "#9c6a3a", ohren: "riesig", klein: 0.7 },
       spiel: "In der Handtasche reisen", leckerli: "Mini-Würstchen", trick: "Drehen im Kreis", motto: "Wer braucht schon Größe?", fakt: "Der Chihuahua gilt als kleinste Hunderasse der Welt und ist nach einem Bundesstaat in Mexiko benannt." },
-    { id: "berta", name: "Berta", rasse: "Berner Sennenhund", preis: 520, bed: { art: "level", wert: 10 }, look: { fell: "#1f1f1f", hell: "#ffffff", dunkel: "#111111", ohren: "haengend", gross: 1.08, bauchWeiss: true, blesse: true, backen: "#b5652b" },
+    { id: "berta", name: "Berta", rasse: "Berner Sennenhund", preis: 290, bed: { art: "level", wert: 10 }, look: { fell: "#1f1f1f", hell: "#ffffff", dunkel: "#111111", ohren: "haengend", gross: 1.08, bauchWeiss: true, blesse: true, backen: "#b5652b" },
       spiel: "Wanderungen in den Bergen", leckerli: "Käse", trick: "Einen Bollerwagen ziehen", motto: "Gemütlich ist schön.", fakt: "Berner Sennenhunde kommen aus der Schweiz. Früher zogen sie dort kleine Karren mit Milchkannen." },
   ];
   const freund = (id) => FREUNDE.find((f) => f.id === id) || null;
@@ -1368,6 +1368,13 @@
     if (neu) s.spiele[art].best = Math.floor(punkte);
     return { rekord: neu };
   }
+  // Finn im Leuchtpilzwald: ein Token ist ein Level. Geschafft heißt: das nächste Level ist frei.
+  const FINN_LEVEL = 23;
+  function finnGeschafft(s, level) {
+    const n = Math.max(0, Math.min(FINN_LEVEL - 1, Math.floor(Number(level) || 0) + 1));
+    if (n > s.spiele.finn.stufe) { s.spiele.finn.stufe = n; return true; }
+    return false;
+  }
   const STUFEN = [{ ab: 0, name: "Baby" }, { ab: 300, name: "Klein" }, { ab: 1000, name: "Groß" }, { ab: 2500, name: "Held" }];
   const stufe = (punkte) => { let i = 0; STUFEN.forEach((x, j) => { if (punkte >= x.ab) i = j; }); return i; };
   // Belohnungen: Münzen nur für Richtiges auf Anhieb, Tokens nur für gute Etappen (mindestens 80 % auf Anhieb)
@@ -1394,7 +1401,7 @@
     heuteISO, tageBis, plusTage, gueltigesDatum,
     defaults, migrate, record, teilStand, bereitschaft, wackelt, sterneFuer,
     buildEtappe, buildProbe, planListe, planTag, etappenFuer,
-    levelStart, level, rang, RAENGE, THEMES, tokenNoetig, spielStart, spielEnde,
+    levelStart, level, rang, RAENGE, THEMES, tokenNoetig, spielStart, spielEnde, FINN_LEVEL, finnGeschafft,
     SHOP, laden, shopDing, kaufe, FREUNDE, freund, bedingung, einladen, freundschaftsTag, anziehen, besteSerie, varianten, teileVon, ueberlappt, STUFEN, stufe, LOHN, erklaerungGeschafft,
     GEO, geoSvg, gerade, geoPx: px, lageVon, imBild,
     zahlText, divSchritte, divAblauf, divAnfaenge, divPruefe, divPasst, erzeugeDivision, erzeugeDetektiv, erzeugeUeberschlag, divText, ergebnisText,

@@ -112,7 +112,7 @@ ok((await page.locator(".etappe-punkt.fertig").count()) === 3, "drei Haken bei d
 {
   const tk = (await stand(page)).tokens;
   await page.click(".arcade [data-act=spielhalle]");
-  ok((await ansicht(page)) === "spielhalle" && (await page.locator("[data-act=spiel-start]").count()) === 4, "Spielhalle mit vier Spielen");
+  ok((await ansicht(page)) === "spielhalle" && (await page.locator("[data-act=spiel-start]").count()) === 5, "Spielhalle mit fünf Spielen");
   await foto("08c-spielhalle");
   await page.click("[data-act=spiel-start][data-arg=run]");
   ok((await ansicht(page)) === "spiel" && (await stand(page)).tokens === tk - 1, "Spielen kostet einen Token");
@@ -173,6 +173,20 @@ ok((await page.locator(".etappe-punkt.fertig").count()) === 3, "drei Haken bei d
   ok((await page.textContent(".spiel-ende")).includes("Sieg! Platz 1.") && (await stand(page)).spiele.kart.siege === 1, "Turbo Kart: Sieg gezählt");
   ok((await stand(page)).spiele.kart.best > 1000, "Turbo Kart: Rekord gespeichert");
   await page.click(".spiel-ende [data-act=spielhalle]");
+  // Finn im Leuchtpilzwald: läuft im Rahmen, ein Token ist ein Level, geschafft macht das nächste frei
+  await page.evaluate(() => { window.__LN.stand().tokens++; window.__LN.speichern(); });
+  await page.click("[data-act=spiel-start][data-arg=finn]");
+  await page.waitForSelector("iframe.finn-frame");
+  const ff = page.frameLocator("iframe.finn-frame");
+  await ff.locator("canvas#game").waitFor();
+  await page.waitForTimeout(1200);
+  ok(await page.frame({ url: /finn\/index\.html/ }).evaluate(() => !!window.__finn), "Finn: Spiel lädt im Rahmen");
+  await foto("08j-finn");
+  await page.evaluate(() => window.postMessage({ finn: "ende", geschafft: true, level: 0, punkte: 820, beeren: 9, name: "Moosweg" }, location.origin));
+  await page.waitForSelector(".spiel-ende");
+  ok((await page.textContent(".spiel-ende")).includes("Level 2 ist jetzt frei") && (await stand(page)).spiele.finn.stufe === 1 && (await stand(page)).spiele.finn.best === 820, "Finn: geschafftes Level schaltet das nächste frei, Rekord gespeichert");
+  await page.click(".spiel-ende [data-act=spielhalle]");
+  ok((await page.textContent("main")).includes("Freie Level: 2 von 23"), "Finn: Spielhalle zeigt die freien Level");
   // Tiefsee-Abenteuer: zum Finger schwimmen, Tier entdecken, Album
   await page.evaluate(() => { window.__LN.stand().tokens++; window.__LN.speichern(); });
   await page.click("[data-act=spiel-start][data-arg=tauchen]");
@@ -259,7 +273,7 @@ await page.evaluate(() => { window.__LN.stand().muenzen = 100; window.__LN.speic
 await page.click("[data-act=freund][data-arg=lotte]");
 await page.click("[data-act=einladen][data-arg=lotte]");
 s = await stand(page);
-ok(s.freunde.lotte && s.besuch === "lotte" && s.muenzen === 20, "Dackel eingeladen: kostet 80 Münzen und kommt zu Besuch");
+ok(s.freunde.lotte && s.besuch === "lotte" && s.muenzen === 50, "Dackel eingeladen: kostet 50 Münzen und kommt zu Besuch");
 await foto("09b-freund");
 await page.click(`[data-act=freund][data-arg=""]`);
 await page.click("[data-act=freund][data-arg=berta]");
@@ -390,7 +404,7 @@ ok((await page.textContent(".countdown")).includes("14 Tage") && (await page.tex
 ok((await page.textContent(".mission")).includes("Bio: Neues zu «Das Skelett»") && /Aufwärmen (Englisch|Mathe|Geometrie|Erdkunde)/.test(await page.textContent(".mission")), "Mission zeigt Schwerpunkt Bio (Arbeit zuerst) und ein anderes Fach zum Aufwärmen");
 
 // ---------- Englisch: Fach wählen, Vokabeln, strenge Rechtschreibung ----------
-ok((await page.locator(".fach-tab").count()) === 5, "fünf Fächer als Reiter");
+ok((await page.locator(".fach-tab").count()) === 6, "sechs Fächer als Reiter (mit 100er-Liste)");
 await page.click("[data-act=fach][data-arg=englisch]");
 ok((await stand(page)).fach === "englisch" && (await page.locator(".fach-tab.aktiv").textContent()).includes("Englisch"), "Englisch gewählt");
 await page.click("[data-act=karten]");

@@ -68,7 +68,7 @@ for (const [name, vp] of [["iPad hochkant", IPAD_HOCH], ["iPad quer", IPAD_QUER]
   await foto("tier");
   await page.click("[data-act=heim]");
   // Spielhalle und alle Spiele: Spielfeld und Knöpfe passen ohne Scrollen auf den Bildschirm
-  await page.evaluate(() => { const s = window.__LN.stand(); s.tokens = 4; window.__LN.speichern(); });
+  await page.evaluate(() => { const s = window.__LN.stand(); s.tokens = 5; window.__LN.speichern(); });
   await page.click(".arcade [data-act=spielhalle]");
   await messe(page, name + " Spielhalle");
   await foto("spielhalle");
@@ -84,6 +84,17 @@ for (const [name, vp] of [["iPad hochkant", IPAD_HOCH], ["iPad quer", IPAD_QUER]
     ok(r.unten <= r.hoch + 1, `${name} ${art}: Spielfeld und Knöpfe ohne Scrollen sichtbar (${Math.round(r.unten)} von ${r.hoch} px)`);
     ok(r.breit >= 200 && r.hochFeld >= 140, `${name} ${art}: Spielfeld groß genug (${Math.round(r.breit)} × ${Math.round(r.hochFeld)})`);
     await foto("spiel-" + art);
+    await page.click("[data-act=spiel-abbrechen]");
+    await page.click(".spiel-ende [data-act=spielhalle]");
+  }
+  {
+    await page.click("[data-act=spiel-start][data-arg=finn]");
+    await page.waitForSelector("iframe.finn-frame"); await page.waitForTimeout(900);
+    const r = await page.evaluate(() => { const f = document.querySelector("iframe.finn-frame").getBoundingClientRect(); return { unten: f.bottom, hoch: window.innerHeight, breit: f.width, hochFeld: f.height }; });
+    ok(r.unten <= r.hoch + 1 && r.breit >= 260 && r.hochFeld >= 200, `${name} finn: Spielrahmen passt auf den Bildschirm (${Math.round(r.breit)} × ${Math.round(r.hochFeld)})`);
+    const innen = await page.frame({ url: /finn\/index\.html/ }).evaluate(() => { const c = document.querySelector("canvas#game").getBoundingClientRect(), k = document.querySelector(".controls").getBoundingClientRect(); return { unten: Math.max(c.bottom, k.bottom), hoch: window.innerHeight, breit: c.width }; });
+    ok(innen.unten <= innen.hoch + 1 && innen.breit >= 240, `${name} finn: Spielfeld und Knöpfe im Rahmen sichtbar (${Math.round(innen.unten)} von ${innen.hoch} px)`);
+    await foto("spiel-finn");
     await page.click("[data-act=spiel-abbrechen]");
     await page.click(".spiel-ende [data-act=spielhalle]");
   }
