@@ -10,7 +10,7 @@
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
 <meta name="apple-mobile-web-app-title" content="Finn">
 <title>Finn im Leuchtpilzwald</title>
-<meta name="claude:search" content="Ein Jump'n'Run in detaillierter Pixeloptik im Stil alter DOS-Plattformspiele. Ein Wüstenfuchs mit Rucksack reist durch 13 Level in acht Welten von Pilzwald über Eis, Wolken, Giftsumpf und Vulkan bis zum Bosskampf, sammelt Glühbeeren, gleitet mit seinen Ohren und verwandelt Gegner mit Leuchtsamen in Blumen. Mit Levelauswahl, Tastatur- und Touch-Steuerung.">
+<meta name="claude:search" content="Ein Jump'n'Run in detaillierter Pixeloptik im Stil alter DOS-Plattformspiele. Ein Wüstenfuchs mit Rucksack reist durch 43 Level in siebzehn Welten von Pilzwald über Eis, Tiefsee, Wüste und Vulkan bis zu vier Bosskämpfen, sammelt Glühbeeren, gleitet mit seinen Ohren und verwandelt Gegner mit Leuchtsamen in Blumen. Mit Levelauswahl, Tastatur- und Touch-Steuerung.">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Pixelify+Sans:wght@400;700&display=swap" rel="stylesheet">
@@ -35,7 +35,7 @@ button{font:inherit;color:inherit;touch-action:manipulation}
 </style>
 <header class="top">
 <h1>Finn im Leuchtpilzwald</h1>
-<p>23 Level durch vierzehn Welten, vom Pilzwald über Eis, Wolken, Vulkan und Mond bis zu zwei Endgegnern.</p>
+<p>43 Level durch siebzehn Welten, vom Pilzwald über Eis, Tiefsee, Wüste, Vulkan und Mond bis zu vier Bosskämpfen.</p>
 </header>
 
 <style>
@@ -160,6 +160,9 @@ const THEMES={
  ,kueste:{sky:['#1a2a5a','#d86a7a','#ffd08a'],far:['#2a3a6a','#3a5a8a','#ffd0a0'],mid:['#1e3a6a','#2a5a8a','#ffffff'],near:['#164a7a','#1e6a9a','#cfefff'],kind:'welle',top:['#f0d890','#c8a860','#fff4c8'],dirt:['#a88a5a','#b89a6a','#8a6e44'],edge:'#5a4628',pool:['#5ad0ff','#1a6ab0'],moon:null,stars:0,fx:'flies',fxc:'#ffffff',props:['shell','tuft','rock','shell'],fringe:'schnee',sun:1}
  ,garten:{sky:['#3a6ad0','#7ab8f0','#d8f0ff'],far:['#4a8a6a','#5a9a7a','#c8ffd8'],mid:['#3a7a5a','#4a8a62','#ffe066'],near:['#2a6a4a','#3a7a52','#ff9cc0'],kind:'tanne',top:['#6ad84a','#3a9a2a','#c8ff9a'],dirt:['#7a4a2a','#8a5a36','#5a361c'],edge:'#3a2210',pool:['#8aff5a','#2e7a2a'],moon:null,stars:0,fx:'flies',fxc:'#ffffff',props:['flower','flower','tuft','rock'],fringe:'gras',sun:1}
  ,burg:{sky:['#0e1030','#2a2a5a','#5a4a7a'],far:['#1e1e40','#2a2a50','#ffd166'],mid:['#181838','#24244a','#ffb050'],near:['#121230','#1c1c40','#ffd166'],kind:'rohr',top:['#8a8ab0','#5a5a80','#c8c8e8'],dirt:['#3a3a5a','#46466a','#2c2c48'],edge:'#16162a',pool:['#ffc02a','#e8401a'],moon:'#fff4d6',stars:1,fx:'flies',fxc:'#ffd166',props:['rock','rock'],fringe:'glut'}
+ ,herbst:{sky:['#2a1a3a','#c8643a','#ffc070'],far:['#6a2a2a','#8a3a2a','#ffb050'],mid:['#5a2420','#7a3020','#ff8a3a'],near:['#3a1810','#4a2014','#ffd166'],kind:'tanne',top:['#e8a03a','#b8641e','#ffe0a0'],dirt:['#5a3a2a','#6a4630','#44281c'],edge:'#2a160c',pool:['#8aff5a','#2e7a2a'],moon:'#ffd6a0',stars:0,fx:'snow',fxc:'#ff9a3a',props:['tuft','rock','flower','glowshroom'],fringe:'gras'}
+ ,wueste:{sky:['#3a6ad0','#f0b070','#ffe0a0'],far:['#d89a5a','#e8aa6a','#fff0c0'],mid:['#c88a4a','#d89a5a','#ffe0a0'],near:['#b87a3a','#c88a4a','#fff0c0'],kind:'fels',top:['#f0c878','#c89a4a','#fff0c0'],dirt:['#b88a4a','#c89a5a','#9a6e34'],edge:'#6a4a20',pool:['#d8b070','#8a6a30'],moon:null,stars:0,fx:'flies',fxc:'#fff0c0',props:['rock','shell','tuft'],fringe:'schnee',sun:1}
+ ,tiefsee:{sky:['#020a1e','#062a4a','#0a4a6a'],far:['#0a2a4a','#0e3a5a','#ff7eb6'],mid:['#08243e','#0c3050','#5ff2c4'],near:['#061c30','#0a2840','#ffd166'],kind:'kristall',top:['#ff9ab0','#c84a6a','#ffd0dc'],dirt:['#1a3a5a','#224a6a','#122a44'],edge:'#0a1a2c',pool:['#5ff2c4','#1a6a6a'],moon:null,stars:0,fx:'embers',fxc:'#a8e8ff',props:['crystal','crystalR','shell','reed'],fringe:'kristall'}
  ,sterne:{sky:['#02020c','#0a0a2a','#1e1658'],far:['#1a1a4a','#22225a','#8888ff'],mid:['#14143a','#1c1c4a','#aaaaff'],near:['#101030','#181840','#ccccff'],kind:'wolke',top:['#e8e0ff','#a898e0','#ffffff'],dirt:['#5a4a9a','#6a5aaa','#4a3a8a'],edge:'#2a1a5a',pool:['#b07aff','#5a2a9a'],moon:'#fff4d6',stars:1,fx:'flies',fxc:'#ffffff',props:['flower','crystal'],fringe:'wolke'}
 };
 
@@ -391,7 +394,94 @@ const LEVELS=[
   A.G(96,110);A.s(98,11,'K');A.s(104,11,'R');A.mp(113,8,3,3,0,.02);A.U(122,2,14,2);A.s(126,3,'F');A.row(126,5,3,'*');
   A.G(130,149);A.s(134,11,'S');A.P(136,8,4);A.s(138,7,'H');A.s(144,11,'E')}},
  {name:'Nest der Schattenmotte',th:'sterne',hint:'Triff die Motte, wenn sie herabstößt',w:40,h:15,boss:1,cmd:A=>{
-  A.B(0,0,40,1);A.G(0,39);A.s(3,11,'P');A.P(6,8,5);A.P(29,8,5);A.P(15,6,10);A.row(7,7,3,'*');A.row(30,7,3,'*');A.s(19,5,'H');A.s(20,3,'W');A.s(36,11,'E')}}
+  A.B(0,0,40,1);A.G(0,39);A.s(3,11,'P');A.P(6,8,5);A.P(29,8,5);A.P(15,6,10);A.row(7,7,3,'*');A.row(30,7,3,'*');A.s(19,5,'H');A.s(20,3,'W');A.s(36,11,'E')}},
+ {name:'Herbstwald',th:'herbst',hint:'Bunte Blätter, alte Bekannte',w:130,h:15,cmd:A=>{
+  A.G(0,26);A.s(2,11,'P');A.row(5,11,4,'*',2);A.s(12,11,'S');A.s(16,11,'J');A.P(18,4,5);A.row(19,3,3,'*');A.B(22,8,2,4);
+  A.C(27,10,3);A.G(31,60);A.s(35,11,'M');A.s(40,11,'K');A.s(44,11,'^');A.s(45,11,'^');A.row(44,9,2,'*');A.s(50,11,'R');A.P(52,8,4);A.s(53,7,'H');
+  A.G(65,129);A.s(68,11,'J');A.B(70,6,1,6);A.s(75,11,'S');A.s(80,11,'K');A.C(84,9,3);A.C(88,7,3);A.row(88,6,3,'*');A.s(95,11,'M');A.s(100,8,'F');A.s(105,11,'X');A.row(108,10,5,'*');A.s(115,11,'S');A.s(124,11,'E')}},
+ {name:'Taktwerk',th:'werk',hint:'Taktblöcke tauchen im Wechsel auf',w:120,h:15,cmd:A=>{
+  A.G(0,14);A.s(2,11,'P');A.row(5,11,3,'*');A.fill(15,12,4,1,'z');A.fill(19,12,4,1,'y');A.fill(23,12,4,1,'z');A.fill(27,12,4,1,'y');
+  A.G(31,70);A.s(34,11,'S');A.s(40,11,'K');A.fill(44,9,2,1,'z');A.fill(47,7,2,1,'y');A.fill(50,5,2,1,'z');A.row(50,4,2,'*');A.s(56,11,'V');A.s(60,11,'R');
+  A.fill(71,10,3,1,'y');A.fill(75,9,3,1,'z');A.fill(79,10,3,1,'y');A.row(75,8,3,'*');
+  A.G(83,119);A.fill(86,12,8,1,'>');A.s(96,11,'K');A.s(100,11,'Q');A.fill(104,7,1,5,'r');A.s(106,11,'Q');A.fill(108,7,1,5,'u');A.s(112,11,'M');A.s(116,11,'E')}},
+ {name:'Wüstensturm',th:'wueste',hint:'Sandböen und Treibsand',w:130,h:15,wind:1,cmd:A=>{
+  A.G(0,129);A.s(2,11,'P');A.row(5,11,4,'*',2);A.L(14,17);A.s(22,11,'R');A.B(26,9,2,3);A.row(26,8,2,'*');A.L(31,36);A.P(33,9,2);
+  A.s(40,11,'K');A.s(44,11,'V');A.L(48,54);A.C(50,10,2);A.s(58,11,'S');A.s(62,7,'F');A.B(66,10,3,2);A.s(67,9,'X');A.L(72,79);A.mp(74,9,2,1,0,.03);
+  A.s(84,11,'K');A.s(88,11,'R');A.s(93,11,'R');A.L(97,101);A.s(105,11,'M');A.P(108,8,4);A.s(109,7,'H');A.L(114,117);A.s(122,11,'S');A.s(126,11,'E')}},
+ {name:'Korallenriff',th:'tiefsee',hint:'Unter Wasser: Sprung lässt dich schwimmen',w:120,h:15,cmd:A=>{
+  A.G(0,119);A.fill(10,3,100,9,'w');A.s(2,11,'P');A.row(4,11,3,'*');
+  A.B(20,3,2,6);A.row(14,6,4,'*');A.B(30,7,2,5);A.s(35,5,'O');A.B(40,3,2,5);A.s(44,11,'^');A.s(45,11,'^');A.s(48,11,'S');A.s(50,11,'K');A.row(52,9,4,'*');
+  A.s(55,8,'O');A.B(60,6,2,6);A.B(70,3,2,6);A.s(74,11,'^');A.s(75,11,'^');A.B(80,8,2,4);A.s(85,6,'O');A.s(90,5,'H');A.B(95,3,2,5);A.row(100,10,5,'*');A.s(114,11,'E')}},
+ {name:'Sprungturm',th:'garten',hint:'Federpilze bringen dich nach oben',w:28,h:50,cmd:A=>{
+  A.B(0,0,1,50);A.B(27,0,1,50);A.G(1,26,48);A.s(3,47,'P');A.s(8,47,'J');A.row(10,47,4,'*');
+  A.P(4,39,10);A.s(14,39,'J');A.s(5,38,'K');A.s(10,38,'S');A.s(20,35,'F');
+  A.P(13,31,10);A.s(12,31,'J');A.s(18,30,'S');A.s(8,27,'F');
+  A.P(3,23,10);A.s(13,23,'J');A.s(6,22,'M');A.s(5,22,'K');A.s(20,19,'F');
+  A.P(13,15,10);A.s(12,15,'J');A.s(19,14,'S');A.row(15,14,3,'*');
+  A.P(3,7,10);A.s(5,6,'E');A.row(8,6,4,'*')}},
+ {name:'Dunkle Minen',th:'dunkel',hint:'Förderbänder und Tropfsteine im Dunkeln',w:130,h:15,cmd:A=>{
+  A.B(0,0,130,2);A.G(0,129);A.s(2,11,'P');A.row(5,11,3,'*');A.s(12,2,'T');A.s(16,2,'T');A.s(20,11,'S');A.fill(24,12,8,1,'>');A.s(32,11,'^');A.s(36,11,'K');
+  A.s(40,2,'T');A.s(44,2,'T');A.L(48,52);A.C(49,10,3);A.s(56,11,'O');A.fill(60,12,10,1,'<');A.s(64,11,'R');A.s(72,11,'K');A.B(76,2,3,7);A.s(77,9,'T');
+  A.s(84,11,'M');A.L(88,93);A.P(89,9,4);A.s(96,2,'T');A.s(100,2,'T');A.s(104,2,'T');A.s(102,11,'S');A.s(108,6,'O');A.row(110,10,5,'*');A.s(118,11,'R');A.s(124,11,'E')}},
+ {name:'Wolkenmeer',th:'himmel',hint:'Lange Wege über den Wolken',w:150,h:15,cmd:A=>{
+  A.G(0,8);A.s(2,11,'P');A.row(4,11,3,'*');A.mp(11,10,3,2,0,.02);A.mp(18,8,3,0,2,.025);A.U(24,2,14,2);A.mp(30,5,3,3,0,.02,1);A.s(34,3,'F');
+  A.G(38,46);A.s(42,11,'K');A.s(44,11,'S');A.mp(50,9,2,0,3,.03);A.mp(55,6,2,2,0,.025);A.mp(61,9,2,0,3,.03,1);A.U(66,2,14,1);A.s(68,4,'F');
+  A.G(72,84);A.s(76,11,'M');A.s(80,11,'K');A.U(88,1,14,2);A.U(97,1,14,2);A.s(92,3,'F');A.s(101,5,'F');A.row(90,2,5,'*');A.mp(106,8,3,3,0,.02);
+  A.G(114,124);A.s(118,11,'S');A.U(127,2,14,1);A.mp(132,7,3,2,0,.025);A.G(138,149);A.s(141,11,'R');A.s(145,11,'E')}},
+ {name:'Mondbasis',th:'mond',hint:'Leichte Sprünge, schwere Hebel',w:130,h:15,grav:.17,jv:5.6,cmd:A=>{
+  A.G(0,20);A.s(2,11,'P');A.row(5,11,4,'*',2);A.s(10,11,'Q');A.fill(16,6,1,6,'r');
+  A.G(25,45);A.s(30,11,'S');A.B(34,7,3,5);A.row(34,6,3,'*');A.s(40,11,'K');
+  A.G(56,80);A.s(58,11,'Q');A.fill(62,5,1,7,'u');A.s(66,11,'M');A.s(70,4,'F');A.P(72,6,4);A.row(72,5,4,'*');A.s(76,11,'R');
+  A.G(91,129);A.s(94,11,'K');A.s(98,11,'Q');A.fill(102,4,1,8,'r');A.s(104,11,'Q');A.fill(106,4,1,8,'u');A.s(110,11,'S');A.B(114,7,2,5);A.s(120,5,'F');A.s(125,11,'E')}},
+ {name:'Lavafluss',th:'vulkan',hint:'Die Lava steigt: schnell nach oben',w:24,h:60,flood:.27,cmd:A=>{
+  A.B(0,0,1,60);A.B(23,0,1,60);A.G(1,22,58);A.s(3,57,'P');
+  for(const [y,x,n,k] of [[55,14,6,'P'],[52,7,6,'P'],[49,1,5,'C'],[46,8,6,'P'],[43,15,6,'P'],[40,9,5,'C'],[37,2,6,'P'],[34,8,6,'P'],[31,15,6,'C'],[28,17,5,'P'],[25,10,6,'P'],[22,3,6,'P'],[19,9,5,'C'],[16,15,6,'P'],[13,8,6,'P'],[10,2,5,'C']]){A[k](x,y,n);if(y%2)A.row(x+1,y-1,2,'*')}
+  A.s(10,45,'S');A.s(5,36,'X');A.s(19,27,'K');A.s(12,21,'F');A.s(5,21,'K');A.s(11,12,'S');A.P(1,7,8);A.s(4,6,'E')}},
+ {name:'Rückkehr des Glibberkönigs',th:'thron',hint:'Er ist zurück, stärker als zuvor',w:44,h:15,boss:1,bossHp:14,cmd:A=>{
+  A.B(0,0,44,1);A.G(0,43);A.s(3,11,'P');A.P(6,8,5);A.P(33,8,5);A.P(17,5,10);A.row(7,7,3,'*');A.row(34,7,3,'*');A.s(21,4,'H');A.s(30,11,'Y');A.s(40,11,'E')}},
+ {name:'Portallabyrinth',th:'garten',hint:'Ringe führen über die Mauern',w:110,h:15,cmd:A=>{
+  A.G(0,109);A.s(2,11,'P');A.row(5,11,4,'*',2);A.B(14,1,2,11);A.s(11,11,'1');A.B(38,5,6,1);A.s(39,4,'2');A.s(42,4,'3');A.row(38,3,6,'*');
+  A.s(25,11,'M');A.row(20,11,5,'*',2);A.s(34,11,'J');A.B(46,1,2,11);A.s(50,11,'4');
+  A.s(55,11,'S');A.s(60,11,'K');A.B(66,1,2,11);A.s(63,11,'5');A.s(70,11,'6');
+  A.s(75,11,'R');A.s(80,11,'X');A.L(84,88);A.mp(85,9,2,1,0,.03);A.s(94,11,'S');A.s(104,11,'E')}},
+ {name:'Eisrutsche',th:'eis',hint:'Die Lawine ist schneller geworden',w:170,h:15,scroll:1.05,cmd:A=>{
+  A.I(0,30);A.s(3,11,'P');A.row(8,11,6,'*',2);A.I(34,56);A.s(40,11,'^');A.s(41,11,'^');A.B(46,10,1,2);A.s(52,11,'R');
+  A.I(61,95);A.s(62,11,'K');A.P(66,9,3);A.s(70,11,'^');A.s(71,11,'^');A.s(72,11,'^');A.B(78,9,2,3);A.s(84,11,'S');A.s(90,11,'^');
+  A.C(98,10,2);A.I(102,169);A.s(104,11,'K');A.s(110,11,'R');A.B(116,10,2,2);A.s(121,11,'^');A.s(122,11,'^');A.row(124,9,4,'*');A.s(130,11,'M');A.s(136,11,'^');A.B(140,9,1,3);A.s(146,11,'R');A.s(160,11,'E')}},
+ {name:'Tiefseegraben',th:'tiefsee',hint:'Schlüssel liegen unter Wasser',w:110,h:15,cmd:A=>{
+  A.G(0,109);A.fill(8,2,92,10,'w');A.s(2,11,'P');A.row(4,11,3,'*');
+  A.B(20,2,2,7);A.s(28,4,'k');A.s(26,9,'O');A.D(34,2,10);A.B(42,6,2,6);A.s(46,11,'^');A.s(47,11,'^');A.s(50,11,'K');
+  A.B(56,2,2,6);A.s(62,10,'k');A.s(64,5,'O');A.D(68,2,10);A.B(74,7,3,5);A.s(80,4,'O');A.s(86,11,'S');A.s(90,6,'H');A.B(94,2,2,6);A.row(100,11,3,'*');A.s(105,11,'E')}},
+ {name:'Treibsand',th:'wueste',hint:'Meide den Treibsand',w:130,h:15,cmd:A=>{
+  A.G(0,129);A.s(2,11,'P');A.row(5,11,3,'*');A.s(12,11,'V');A.L(16,20);A.P(17,9,3);A.s(25,11,'R');A.s(30,11,'J');A.B(32,5,1,7);A.s(32,4,'*');A.s(38,11,'K');
+  A.L(42,49);A.C(44,10,2);A.C(47,9,2);A.s(54,11,'V');A.s(58,11,'S');A.B(62,9,2,3);A.s(62,8,'X');A.L(66,72);A.mp(67,9,2,1,0,.03);
+  A.s(76,11,'K');A.s(80,11,'R');A.s(84,11,'R');A.L(88,90);A.s(94,11,'J');A.P(92,3,6);A.row(93,2,4,'*');A.s(100,11,'V');A.L(104,110);A.P(106,9,2);A.s(115,11,'M');A.s(122,11,'E')}},
+ {name:'Gewitterturm',th:'burg',hint:'Kanonen auf jedem Stockwerk',w:30,h:48,cmd:A=>{
+  A.B(0,0,30,5);A.G(0,29,46);A.s(3,45,'P');A.row(6,45,4,'*',2);A.P(23,43,5);A.P(22,40,8);A.B(0,40,22,1);
+  A.s(14,39,'V');A.s(19,39,'S');A.P(2,37,4);A.P(0,34,8);A.B(8,34,22,1);
+  A.s(3,33,'K');A.s(10,33,'V');A.s(15,33,'^');A.s(16,33,'^');A.P(24,31,4);A.P(22,28,8);A.B(0,28,22,1);
+  A.s(14,24,'F');A.s(18,27,'M');A.P(2,25,4);A.P(0,22,8);A.B(8,22,22,1);
+  A.s(3,21,'K');A.s(12,21,'V');A.s(17,21,'R');A.P(24,19,4);A.P(22,16,8);A.B(0,16,22,1);
+  A.s(10,12,'F');A.s(16,15,'X');A.P(2,13,4);A.P(0,10,8);A.B(8,10,22,1);A.s(19,15,'H');
+  A.row(8,9,6,'*');A.s(14,9,'S');A.s(26,9,'E')}},
+ {name:'Taktwerk Zwei',th:'werk',hint:'Takt, Bänder und Hebel zusammen',w:130,h:15,cmd:A=>{
+  A.G(0,12);A.s(2,11,'P');A.row(5,11,3,'*');A.fill(13,12,4,1,'z');A.fill(17,12,4,1,'y');A.G(21,40);A.fill(22,12,8,1,'>');A.s(31,11,'^');A.s(32,11,'^');A.s(36,11,'K');
+  A.fill(41,10,3,1,'z');A.fill(45,9,3,1,'y');A.fill(49,10,3,1,'z');A.G(53,75);A.s(56,11,'Q');A.fill(60,7,1,5,'r');A.s(64,11,'V');A.fill(68,12,6,1,'<');A.s(70,11,'S');
+  A.fill(76,12,4,1,'y');A.fill(80,12,4,1,'z');A.G(84,129);A.s(86,11,'K');A.s(90,11,'Q');A.fill(94,7,1,5,'u');A.s(100,11,'R');A.fill(104,9,2,1,'z');A.fill(107,7,2,1,'y');A.row(107,6,2,'*');A.s(112,11,'M');A.s(118,11,'V');A.s(124,11,'E')}},
+ {name:'Sternenfall',th:'sterne',hint:'Bröckelnde Sterne und Irrlichter',w:150,h:15,grav:.2,jv:5.7,cmd:A=>{
+  A.G(0,10);A.s(2,11,'P');A.row(5,11,3,'*');A.C(14,9,3);A.C(20,7,3);A.mp(27,8,3,3,0,.02);A.G(36,44);A.s(40,11,'K');A.s(38,6,'O');
+  A.U(48,2,14,2);A.mp(55,4,3,3,0,.02);A.s(60,2,'F');A.G(66,78);A.s(70,11,'S');A.s(74,11,'R');A.C(81,9,2);A.C(86,7,2);A.C(91,9,2);A.s(88,4,'O');
+  A.G(96,108);A.s(98,11,'K');A.s(102,11,'M');A.mp(112,9,3,0,3,.025);A.U(119,2,14,2);A.mp(126,6,3,3,0,.02);A.s(124,3,'F');A.G(134,149);A.s(138,11,'S');A.P(140,8,3);A.s(141,7,'H');A.s(146,11,'E')}},
+ {name:'Spiegelsee',th:'kueste',hint:'Tauch unter den Felsen durch',w:120,h:15,cmd:A=>{
+  A.G(0,15);A.G(16,90,14);A.fill(16,6,75,8,'w');A.s(2,11,'P');A.row(4,11,3,'*');
+  A.B(30,4,3,2);A.row(30,3,3,'*');A.s(35,9,'O');A.B(40,2,2,9);A.s(50,13,'^');A.s(51,13,'^');A.B(52,5,3,1);A.s(53,4,'K');A.row(56,12,4,'*');
+  A.B(60,2,2,10);A.s(70,10,'O');A.s(78,8,'H');A.B(82,9,2,3);A.G(91,119);A.s(96,11,'S');A.L(100,103);A.s(108,11,'R');A.s(114,11,'E')}},
+ {name:'Letzter Aufstieg',th:'thron',hint:'Alles auf einmal, und das Gift steigt',w:26,h:64,flood:.3,cmd:A=>{
+  A.B(0,0,1,64);A.B(25,0,1,64);A.G(1,24,62);A.s(3,61,'P');
+  for(const [y,x,n,k] of [[59,8,6,'P'],[56,15,6,'P'],[53,8,5,'C'],[50,2,6,'P'],[47,9,6,'z'],[44,16,6,'P'],[41,10,5,'C'],[38,3,6,'P'],[35,10,6,'y'],[32,17,6,'P'],[29,11,5,'C'],[26,4,6,'P'],[23,11,6,'P'],[20,18,5,'P'],[17,11,6,'C'],[14,4,6,'P'],[11,11,6,'P']]){if(k==='z'||k==='y')A.fill(x,y,n,1,k);else A[k](x,y,n);if(y%2)A.row(x+1,y-1,2,'*')}
+  A.s(4,49,'S');A.s(18,43,'K');A.s(5,37,'S');A.s(14,30,'F');A.s(6,25,'K');A.s(13,22,'M');A.s(19,19,'X');A.P(4,8,8);A.s(6,7,'E')}},
+ {name:'Herz der Schattenmotte',th:'sterne',hint:'Der letzte Kampf: sechzehn Treffer',w:44,h:15,boss:1,bossHp:16,cmd:A=>{
+  A.B(0,0,44,1);A.G(0,43);A.s(3,11,'P');A.P(5,8,5);A.P(34,8,5);A.P(16,6,12);A.row(6,7,3,'*');A.row(35,7,3,'*');A.s(21,5,'H');A.s(22,3,'W');A.s(40,11,'E')}}
 ];
 
 /* ================= Spielzustand ================= */
@@ -404,7 +494,8 @@ let gemeldet=false;
 function melde(typ){if(!EMBED)return;try{parent.postMessage({finn:typ,geschafft:state==='done'||state==='win',level:lvl,punkte:score,beeren:berries,name:LEVELS[lvl].name},location.origin)}catch(e){}}
 
 function tile(tx,ty){if(tx<0||tx>=L.w)return '#';if(ty<0||ty>=L.h)return '.';return L.map[ty][tx]}
-const isS=c=>'#BIJD<>'.includes(c)||(c==='r'&&sw===0)||(c==='u'&&sw===1);
+let blinkA=true;
+const isS=c=>'#BIJD<>'.includes(c)||(c==='r'&&sw===0)||(c==='u'&&sw===1)||(c==='z'&&blinkA)||(c==='y'&&!blinkA);
 const isG=c=>isS(c)||c==='='||c==='C';
 const solid=(tx,ty)=>isS(tile(tx,ty));
 function mvX(e){e.x+=e.vx;e.hitW=false;const y0=fl(e.y/T),y1=fl((e.y+e.h-.01)/T);
@@ -427,8 +518,8 @@ function loadLevel(i){const d=LEVELS[i];const {g,movers:mv}=build(d.w,d.h,d.cmd)
   else if(c==='F')ens.push({t:'f',x:X+2,y:Y+4,w:12,h:8,x0:X+2,y0:Y+4,vx:0,vy:0,ph:tx});
   else if(c==='X')ens.push({t:'x',x:X+2,y:Y+2,w:12,h:14,vx:0,vy:0,cd:50+tx%50});
   else if(c==='O')ens.push({t:'o',x:X+2,y:Y+3,w:12,h:12,vx:0,vy:0,ph:tx});
-  else if(c==='Y'){boss={t:'b',x:X-8,y:Y-8,w:30,h:24,vx:0,vy:0,hp:10,max:10,name:'Glibberkönig',boss:1,cd:120,inv:0,lands:0};ens.push(boss)}
-  else if(c==='W'){boss={t:'m2',x:X,y:Y,w:28,h:18,vx:0,vy:0,hp:12,max:12,name:'Schattenmotte',boss:1,mode:'hover',mt:0,inv:0};ens.push(boss)}
+  else if(c==='Y'){boss={t:'b',x:X-8,y:Y-8,w:30,h:24,vx:0,vy:0,hp:d.bossHp||10,max:d.bossHp||10,name:d.bossName||'Glibberkönig',boss:1,cd:120,inv:0,lands:0};ens.push(boss)}
+  else if(c==='W'){boss={t:'m2',x:X,y:Y,w:28,h:18,vx:0,vy:0,hp:d.bossHp||12,max:d.bossHp||12,name:d.bossName||'Schattenmotte',boss:1,mode:'hover',mt:0,inv:0};ens.push(boss)}
   else if(c==='Q')switches.push({x:X+3,y:Y+6,w:10,h:10,inn:false});
   else if('123456'.includes(c))pads.push({x:X+2,y:Y+4,w:12,h:12,id:+c,X,Y});
   else if(c==='T')stal.push({x0:X+3,y0:Y,x:X+3,y:Y,w:10,h:13,st:0,t:0,vy:0});
@@ -521,16 +612,19 @@ function stepPlay(I,jp,tp){
  tick++;if(banner>0)banner--;if(msgT>0)msgT--;if(shake>0)shake--;if(jsq&&--jsq.t<=0)jsq=null;
  for(const m of movers){const nx=m.x0+Math.sin(tick*m.sp+m.ph)*m.dx,ny=m.y0+Math.sin(tick*m.sp+m.ph)*m.dy;m.ddx=nx-m.x;m.ddy=ny-m.y;m.x=nx;m.y=ny}
  if(p.onP){p.x+=p.onP.ddx;p.y+=p.onP.ddy}
- const ice=p.onG&&p.gt==='I',acc=ice?.07:p.onG?.25:.18,max=ice?2.3:1.9;
+ {const nb=fl(tick/150)%2===0;if(nb!==blinkA){blinkA=nb;sfx('sel');overTiles(p,(c,tx,ty)=>{if(isS(c)){p.y=ty*T-p.h;p.vy=0}})}}
+ let wet=false,headWet=false;overTiles(p,c=>{if(c==='w')wet=true});if(wet)headWet=tile(fl((p.x+5)/T),fl((p.y-2)/T))==='w';
+ const ice=p.onG&&p.gt==='I',acc=ice?.07:p.onG?.25:.18,max=ice?2.3:wet?1.4:1.9;
  if(I.l&&!I.r){p.vx-=acc;p.face=0}else if(I.r&&!I.l){p.vx+=acc;p.face=1}else{p.vx*=ice?.985:p.onG?.75:.95;if(Math.abs(p.vx)<.05)p.vx=0}
  p.vx=Math.max(-max,Math.min(max,p.vx));
  p.jb=jp?7:p.jb-1;p.coy=p.onG?6:p.coy-1;
- if(p.jb>0&&p.coy>0){p.vy=-L.jv;p.jb=0;p.coy=0;p.nocut=false;p.onP=null;sfx('jump')}
+ if(wet&&jp){p.vy=headWet?-2.6:-5.4;p.nocut=true;p.jb=0;sfx('throw');for(let k=0;k<3;k++)parts.push({x:p.x+5,y:p.y+4,vx:rnd()-.5,vy:-1,g:-.02,l:40,c:'rgba(200,240,255,.8)'})}
+ else if(p.jb>0&&p.coy>0){p.vy=-L.jv;p.jb=0;p.coy=0;p.nocut=false;p.onP=null;sfx('jump')}
  if(p.vy>=0)p.nocut=false;
  if(!I.j&&p.vy<-2&&!p.nocut)p.vy=-2;
  let up=false;overTiles(p,c=>{if(c==='U')up=true});
  if(up){p.vy-=I.j?.75:.36;if(p.vy<-3.2)p.vy=-3.2;if(tick%3===0)parts.push({x:p.x+rnd()*10,y:p.y+14,vx:0,vy:-1.5,l:15,c:'#ffffff'})}
- p.vy+=L.grav;p.glide=!p.onG&&!up&&I.j&&p.vy>.8;if(p.glide)p.vy=Math.min(p.vy,.8);p.vy=Math.min(p.vy,6);
+ p.vy+=wet?.1:L.grav;p.glide=!wet&&!p.onG&&!up&&I.j&&p.vy>.8;if(p.glide)p.vy=Math.min(p.vy,.8);p.vy=Math.min(p.vy,wet?1.3:6);if(wet)p.vy=Math.max(p.vy,-3.2);
  const pb=p.y+p.h;
  const gust=L.wind&&Math.sin(tick*.011)>.3?-(p.onG?.8:1.05)*L.wind:0;
  if(gust&&tick%2===0)parts.push({x:cam.x+W+4,y:cam.y+20+rnd()*(H-30),vx:-6-rnd()*3,vy:0,g:0,l:70,c:'rgba(255,255,255,.7)'});
@@ -685,8 +779,16 @@ function drawTiles(ox,oy){const a=art,th=a.th;
   else if(c==='<'||c==='>'){cx.fillStyle='#2a2a3a';cx.fillRect(X,Y,16,16);cx.fillStyle='#5a5a70';cx.fillRect(X,Y,16,6);cx.fillStyle='#8a8aa0';cx.fillRect(X,Y,16,1);
    const o=((c==='>'?1:-1)*fl(tick/3))%8;cx.fillStyle='#ffd166';for(let k=-8;k<16;k+=8){const ax=X+k+((o+8)%8);if(ax>=X&&ax<X+14){if(c==='>'){cx.fillRect(ax,Y+2,1,1);cx.fillRect(ax+1,Y+3,1,1);cx.fillRect(ax,Y+4,1,1)}else{cx.fillRect(ax+1,Y+2,1,1);cx.fillRect(ax,Y+3,1,1);cx.fillRect(ax+1,Y+4,1,1)}}}
    cx.fillStyle='#1b1030';cx.beginPath();cx.arc(X+4,Y+10,3,0,7);cx.arc(X+12,Y+10,3,0,7);cx.fill()}
+  else if(c==='z'||c==='y'){const on=(c==='z')===blinkA,soon=(tick%150)>120,c1=c==='z'?'#45e0a8':'#ff7eb6',c2=c==='z'?'#b4ffe4':'#ffd0e4',c3=c==='z'?'#1f7a5a':'#a02a64';
+   if(on){if(soon&&tick%8<4)cx.globalAlpha=.55;cx.fillStyle=c3;cx.fillRect(X,Y,16,16);cx.fillStyle=c1;cx.fillRect(X+1,Y+1,14,13);cx.fillStyle=c2;cx.fillRect(X+1,Y+1,14,2);cx.fillStyle=c3;cx.fillRect(X+4,Y+6,8,2);cx.globalAlpha=1}
+   else{cx.globalAlpha=.4;cx.fillStyle=c1;for(let k=0;k<16;k+=4){cx.fillRect(X+k,Y,2,1);cx.fillRect(X+k,Y+15,2,1);cx.fillRect(X,Y+k,1,2);cx.fillRect(X+15,Y+k,1,2)}cx.globalAlpha=1}}
   else if(c==='U'){cx.globalAlpha=.08;cx.fillStyle='#ffffff';cx.fillRect(X,Y,16,16);cx.globalAlpha=.35;for(let k=0;k<3;k++){const yy=(Y+16-((tick*2+tx*7+k*6)%16));cx.fillRect(X+2+k*5,yy,1,4)}cx.globalAlpha=1}
  }}
+function drawWater(ox,oy){const x0=Math.max(0,fl(ox/T)),x1=Math.min(L.w-1,fl((ox+W)/T)),y0=Math.max(0,fl(oy/T)),y1=Math.min(L.h-1,fl((oy+H)/T));
+ for(let ty=y0;ty<=y1;ty++)for(let tx=x0;tx<=x1;tx++){if(L.map[ty][tx]!=='w')continue;const X=tx*T-ox,Y=ty*T-oy;cx.globalAlpha=.32;cx.fillStyle='#2a7ad0';cx.fillRect(X,Y,16,16);
+  if(tile(tx,ty-1)!=='w'){cx.globalAlpha=.7;cx.fillStyle='#a8e8ff';for(let x=0;x<16;x+=2)cx.fillRect(X+x,Y+Math.round(Math.sin((tx*16+x)*.2+tick*.08)),2,1)}
+  if((tx*7+ty*13+fl(tick/4))%97===0)parts.push({x:tx*T+8,y:ty*T+12,vx:0,vy:-.6,g:-.01,l:50,c:'rgba(200,240,255,.7)'})}
+ cx.globalAlpha=1}
 function drawProps(ox,oy,fg){for(const q of props){if(q.fg!==fg)continue;const X=q.x-ox,Y=q.y-oy;if(X<-20||X>W+4||Y<-20||Y>H)continue;if(q.glow&&!fg)glow(X+q.im.width/2,Y+q.im.height/2,8,art.th.mid[2],.18);cx.drawImage(q.im,X,Y)}}
 let darkC=null;
 function darkness(ox,oy){darkC=darkC||mk(W,H,()=>{});const g=darkC.getContext('2d');g.globalCompositeOperation='source-over';g.clearRect(0,0,W,H);g.fillStyle='rgba(2,2,10,.94)';g.fillRect(0,0,W,H);g.globalCompositeOperation='destination-out';
@@ -749,6 +851,7 @@ function drawWorld(){
   cx.globalAlpha=1}
  if(state!=='dead'||tick%2)if(!(p.inv>0&&fl(tick/4)%2)){let f='idle';if(state==='dead')f='jump';else if(!p.onG)f=p.glide?'glide':'jump';else if(Math.abs(p.vx)>.3)f=fl(p.an)%2?'run1':'run2';
   const X=Math.round(p.x-ox)-5,Y=Math.round(p.y-oy)-8;if(p.onG){cx.fillStyle='rgba(0,0,0,.25)';cx.fillRect(X+6,Y+21,9,2)}cx.drawImage(fox[f][p.face],X,Y)}
+ drawWater(ox,oy);
  drawProps(ox,oy,true);
  for(const s of seeds){const X=s.x-ox,Y=s.y-oy;glow(X,Y,6,'#ffe066',.35);cx.fillStyle='#fff6b0';cx.fillRect(fl(X)-1,fl(Y)-1,3,3)}
  for(const b of ebul){const X=b.x-ox,Y=b.y-oy;glow(X,Y,5,b.c,.3);cx.fillStyle=b.c;cx.fillRect(fl(X)-2,fl(Y)-2,4,4);cx.fillStyle='#fff';cx.fillRect(fl(X)-1,fl(Y)-2,1,1)}

@@ -593,7 +593,7 @@ for (const fach of FAECHER) {
   ok(L.spielStart(s, "finn", "2026-12-12").ok && s.tokens === 0 && s.spiele.finn.runden === 1, "ein Finn-Level kostet einen Token");
   ok(L.finnGeschafft(s, 0) && s.spiele.finn.stufe === 1, "Level 1 geschafft: Level 2 ist frei");
   ok(!L.finnGeschafft(s, 0) && s.spiele.finn.stufe === 1, "ein altes Level noch mal schaffen ändert nichts");
-  L.finnGeschafft(s, 22);
+  L.finnGeschafft(s, L.FINN_LEVEL - 1);
   ok(s.spiele.finn.stufe === L.FINN_LEVEL - 1, "nach dem letzten Level bleibt es beim letzten Level");
   const wieder = L.migrate(JSON.parse(JSON.stringify(s)));
   ok(wieder.spiele.finn.stufe === L.FINN_LEVEL - 1, "Finn-Fortschritt übersteht Speichern und Laden");
