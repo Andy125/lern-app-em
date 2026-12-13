@@ -1,6 +1,6 @@
 // Offline-Modus: mit Internet immer die neueste Version laden, ohne Internet aus dem Speicher.
 // CACHE muss zur Versionsnummer in version.js passen (tools/test-version.mjs prüft das).
-const CACHE = "lernnest-v13";
+const CACHE = "lernnest-v14";
 const FILES = ["./", "index.html", "style.css", "version.js", "logic.js", "inhalte-bio.js", "inhalte-englisch.js", "inhalte-mathe.js", "inhalte-geometrie.js", "weltkarte.js", "europakarte.js", "karte.js", "inhalte-erdkunde.js", "inhalte-merkliste.js", "begleiter.js", "spiele.js", "tauchen.js", "app.js", "finn/index.html", "fonts/sora.woff2", "manifest.webmanifest", "icons/icon-180.png", "icons/icon-192.png", "icons/icon-512.png"];
 
 self.addEventListener("install", (e) => {

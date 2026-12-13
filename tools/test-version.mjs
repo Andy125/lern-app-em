@@ -29,4 +29,10 @@ for (const f of fs.readdirSync(PUBLIC).filter((x) => x.endsWith(".js"))) {
   const neu = [...t].filter((ch) => { const c = ch.codePointAt(0); return (c >= 0x1fa70 && c <= 0x1faff) || (c >= 0x1f7e0 && c <= 0x1f7ef); });
   ok(!neu.length, `${f}: keine neuen Emoji, die ältere iPads nicht zeigen (${neu.join(" ")})`);
 }
+// Ältere iPads kennen keine Pointer Events (erst ab iOS 13): wer darauf hört, braucht auch Touch, sonst reagiert nichts
+const alleDateien = (d) => fs.readdirSync(d, { withFileTypes: true }).flatMap((e) => (e.isDirectory() ? alleDateien(path.join(d, e.name)) : [path.join(d, e.name)]));
+for (const f of alleDateien(PUBLIC).filter((x) => /\.(js|html)$/.test(x))) {
+  const t = fs.readFileSync(f, "utf8");
+  if (/["']pointer(down|move|up)["']/.test(t)) ok(/["']touchstart["']/.test(t), `${path.relative(PUBLIC, f)}: Pointer Events nur mit Touch-Ersatz (ältere iPads)`);
+}
 ende();

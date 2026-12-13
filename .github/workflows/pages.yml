@@ -47,6 +47,8 @@ jobs:
         run: node tools/test-update.mjs
       - name: Zufälliges Durchklicken
         run: node tools/monkey.mjs 300 1
+      - name: Älteres iPad ohne Pointer Events (iOS 12)
+        run: node tools/e2e-altes-ipad.mjs
       - name: Englisch-App für Erwachsene (eigener Ordner)
         run: node tools/e2e-englisch.mjs
   deploy:
