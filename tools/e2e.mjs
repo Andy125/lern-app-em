@@ -186,7 +186,7 @@ ok((await page.locator(".etappe-punkt.fertig").count()) === 3, "drei Haken bei d
   await page.waitForSelector(".spiel-ende");
   ok((await page.textContent(".spiel-ende")).includes("Level 2 ist jetzt frei") && (await stand(page)).spiele.finn.stufe === 1 && (await stand(page)).spiele.finn.best === 820, "Finn: geschafftes Level schaltet das nächste frei, Rekord gespeichert");
   await page.click(".spiel-ende [data-act=spielhalle]");
-  ok((await page.textContent("main")).includes("Freie Level: 2 von 43"), "Finn: Spielhalle zeigt die freien Level");
+  ok((await page.textContent("main")).includes("Freie Level: 2 von 63"), "Finn: Spielhalle zeigt die freien Level");
   // Tiefsee-Abenteuer: zum Finger schwimmen, Tier entdecken, Album
   await page.evaluate(() => { window.__LN.stand().tokens++; window.__LN.speichern(); });
   await page.click("[data-act=spiel-start][data-arg=tauchen]");
