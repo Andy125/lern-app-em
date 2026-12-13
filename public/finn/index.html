@@ -553,6 +553,15 @@ document.querySelectorAll('.pad').forEach(pad=>{
  for(const ev of ['pointerup','pointercancel','lostpointercapture'])pad.addEventListener(ev,e=>{held.delete(e.pointerId);syncTouch()});
  pad.addEventListener('contextmenu',e=>e.preventDefault())});
 cv.addEventListener('pointerdown',e=>{const r=cv.getBoundingClientRect();tap={x:(e.clientX-r.left)/r.width,y:(e.clientY-r.top)/r.height};unlockAudio()});
+/* Ältere iPads (iOS 12) kennen keine Pointer Events, nur Touch: dieselbe Steuerung über Touch-Ereignisse */
+if(!window.PointerEvent){
+ document.querySelectorAll('.pad').forEach(pad=>{
+  const fn=e=>{if(e.cancelable)e.preventDefault();const ende=e.type==='touchend'||e.type==='touchcancel';
+   for(let i=0;i<e.changedTouches.length;i++){const t=e.changedTouches[i];if(ende)held.delete('t'+t.identifier);else held.set('t'+t.identifier,keyAt(t))}
+   syncTouch();if(e.type==='touchstart')unlockAudio()};
+  for(const ev of ['touchstart','touchmove','touchend','touchcancel'])pad.addEventListener(ev,fn,{passive:false})});
+ cv.addEventListener('touchstart',e=>{if(e.cancelable)e.preventDefault();const t=e.changedTouches[0],r=cv.getBoundingClientRect();tap={x:(t.clientX-r.left)/r.width,y:(t.clientY-r.top)/r.height};unlockAudio()},{passive:false});
+}
 function unlockAudio(){if(!muted&&!ac)try{ac=new(window.AudioContext||window.webkitAudioContext)()}catch(e){}}
 const pzB=document.getElementById('pz'),muB=document.getElementById('mu');
 function togglePause(){if(state==='quiz'||state==='quizok')return;if(state==='play')state='pause';else if(state==='pause')state='play';pzB.textContent=state==='pause'?'Weiter':'Pause'}
