@@ -546,3 +546,19 @@ body.ruhig *, body.ruhig *::before, body.ruhig *::after { animation: none !impor
 /* Finn im Leuchtpilzwald: eigenes Spiel im Rahmen */
 .spiel-finn { display: flex; justify-content: center; }
 .finn-frame { display: block; width: 100%; max-width: 1100px; height: calc(100vh - 96px); height: calc(100dvh - 96px); min-height: 320px; border: 0; border-radius: 18px; background: #120d2b; box-shadow: var(--schatten); }
+
+/* Räume: Hund wechselt per Pfeil den Raum und läuft dabei aus dem Bild */
+.zimmer-box .raum-name { position: absolute; left: 12px; top: 10px; background: rgba(30, 27, 54, .78); color: #F3F0FF; border-radius: 999px; padding: 3px 12px; font-size: 14px; font-weight: 700; pointer-events: none; }
+.zimmer-box .raum-pfeil { position: absolute; bottom: 10px; min-height: 44px; padding: 0 14px; border: 0; border-radius: 999px; background: rgba(30, 27, 54, .78); color: #F3F0FF; font-weight: 700; font-size: 15px; }
+.zimmer-box .raum-pfeil.links { left: 10px; }
+.zimmer-box .raum-pfeil.rechts { right: 10px; }
+.zimmer-box .tier-lauf { transform-box: view-box; }
+.zimmer-box.raus-rechts .tier-lauf { animation: lauf-raus-r .6s ease-in forwards; }
+.zimmer-box.raus-links .tier-lauf { animation: lauf-raus-l .6s ease-in forwards; }
+.zimmer-box.rein-links .tier-lauf { animation: lauf-rein-l .65s ease-out; }
+.zimmer-box.rein-rechts .tier-lauf { animation: lauf-rein-r .65s ease-out; }
+@keyframes lauf-raus-r { 0% { transform: translate(0, 0); } 25% { transform: translate(60px, -6px); } 50% { transform: translate(140px, 0); } 75% { transform: translate(220px, -6px); } 100% { transform: translate(320px, 0); } }
+@keyframes lauf-raus-l { 0% { transform: translate(0, 0); } 25% { transform: translate(-60px, -6px); } 50% { transform: translate(-140px, 0); } 75% { transform: translate(-220px, -6px); } 100% { transform: translate(-320px, 0); } }
+@keyframes lauf-rein-l { 0% { transform: translate(-320px, 0); } 30% { transform: translate(-200px, -6px); } 60% { transform: translate(-90px, 0); } 85% { transform: translate(-20px, -4px); } 100% { transform: translate(0, 0); } }
+@keyframes lauf-rein-r { 0% { transform: translate(320px, 0); } 30% { transform: translate(200px, -6px); } 60% { transform: translate(90px, 0); } 85% { transform: translate(20px, -4px); } 100% { transform: translate(0, 0); } }
+@media (max-width: 560px) { .zimmer-box .raum-pfeil { font-size: 13px; padding: 0 10px; } }
