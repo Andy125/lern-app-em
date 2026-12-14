@@ -960,6 +960,8 @@
       gefuettert: 0,
       besitz: [], // gekaufte Dinge (Zubehör und Zimmer)
       traegt: [], // angezogenes Zubehör
+      raum: "wohn", // Raum, in dem der Hund gerade ist (wohn, spiel, schlaf)
+      aufgestellt: {}, // Zimmersache -> Raum, "" = weggeräumt; fehlt der Eintrag, steht sie im Wohnzimmer
       fortschritt: {}, // fachId -> teilId -> { box, sterne, n, ok, reihe, last }
       fehler: {}, // fachId -> [teilId]
       tage: {}, // "YYYY-MM-DD" -> { sek, aufgaben, richtig, etappen, mission }
@@ -996,6 +998,8 @@
     s.gefuettert = Math.floor(zahl(raw.gefuettert, 0, 0));
     if (Array.isArray(raw.besitz)) s.besitz = [...new Set(raw.besitz.filter((x) => typeof x === "string"))];
     if (Array.isArray(raw.traegt)) s.traegt = [...new Set(raw.traegt.filter((x) => typeof x === "string" && s.besitz.includes(x)))];
+    if (RAEUME.some((r) => r.id === raw.raum)) s.raum = raw.raum;
+    if (istObj(raw.aufgestellt)) for (const [k, v] of Object.entries(raw.aufgestellt)) if (typeof k === "string" && (v === "" || RAEUME.some((r) => r.id === v))) s.aufgestellt[k] = v;
     if (istObj(raw.fortschritt)) for (const f of Object.keys(raw.fortschritt)) {
       if (!istObj(raw.fortschritt[f])) continue;
       const o = {};
@@ -1177,34 +1181,34 @@
     // Outfit: «platz» sorgt dafür, dass nur ein Ding pro Stelle getragen wird (eine Mütze, ein Oberteil …).
     // «bed»: zusätzlich zu den Münzen muss etwas geschafft sein.
     zubehoer: [
-      { id: "halsband", name: "Halsband", icon: "🔵", preis: 30, platz: "halsband" },
-      { id: "schleife", name: "Schleife", icon: "🎀", preis: 40, platz: "schmuck" },
-      { id: "blume", name: "Blume", icon: "🌼", preis: 45, platz: "schmuck" },
-      { id: "halstuch", name: "Halstuch", icon: "🧣", preis: 60, platz: "hals" },
-      { id: "brille", name: "Brille", icon: "👓", preis: 75, platz: "augen" },
-      { id: "muetze", name: "Mütze", icon: "🧢", preis: 90, platz: "kopf" },
-      { id: "fliege", name: "Fliege", icon: "🎀", preis: 100, platz: "hals" },
-      { id: "partyhut", name: "Partyhut", icon: "🎉", preis: 120, platz: "kopf" },
-      { id: "sonnenbrille", name: "Sonnenbrille", icon: "🕶️", preis: 140, platz: "augen" },
-      { id: "weihnachtsmuetze", name: "Weihnachtsmütze", icon: "🎅", preis: 160, platz: "kopf" },
-      { id: "pulli", name: "Ringelpulli", icon: "👕", preis: 180, platz: "koerper" },
-      { id: "kopfhoerer", name: "Kopfhörer", icon: "🎧", preis: 220, platz: "ohren" },
-      { id: "regenmantel", name: "Regenmantel", icon: "☂️", preis: 240, platz: "koerper" },
-      { id: "hoodie", name: "Hoodie", icon: "🧥", preis: 280, platz: "koerper" },
-      { id: "pfotenschuhe", name: "Pfotenschuhe", icon: "👟", preis: 320, platz: "pfoten" },
-      { id: "krone", name: "Krone", icon: "👑", preis: 450, platz: "kopf", bed: { art: "level", wert: 8 } },
-      { id: "medaille", name: "Goldmedaille", icon: "🏅", preis: 500, platz: "orden", bed: { art: "probe", wert: 100 } },
+      { id: "halsband", name: "Halsband", icon: "🔵", preis: 20, platz: "halsband" },
+      { id: "schleife", name: "Schleife", icon: "🎀", preis: 25, platz: "schmuck" },
+      { id: "blume", name: "Blume", icon: "🌼", preis: 25, platz: "schmuck" },
+      { id: "halstuch", name: "Halstuch", icon: "🧣", preis: 35, platz: "hals" },
+      { id: "brille", name: "Brille", icon: "👓", preis: 45, platz: "augen" },
+      { id: "muetze", name: "Mütze", icon: "🧢", preis: 55, platz: "kopf" },
+      { id: "fliege", name: "Fliege", icon: "🎀", preis: 60, platz: "hals" },
+      { id: "partyhut", name: "Partyhut", icon: "🎉", preis: 70, platz: "kopf" },
+      { id: "sonnenbrille", name: "Sonnenbrille", icon: "🕶️", preis: 85, platz: "augen" },
+      { id: "weihnachtsmuetze", name: "Weihnachtsmütze", icon: "🎅", preis: 95, platz: "kopf" },
+      { id: "pulli", name: "Ringelpulli", icon: "👕", preis: 110, platz: "koerper" },
+      { id: "kopfhoerer", name: "Kopfhörer", icon: "🎧", preis: 130, platz: "ohren" },
+      { id: "regenmantel", name: "Regenmantel", icon: "☂️", preis: 145, platz: "koerper" },
+      { id: "hoodie", name: "Hoodie", icon: "🧥", preis: 170, platz: "koerper" },
+      { id: "pfotenschuhe", name: "Pfotenschuhe", icon: "👟", preis: 190, platz: "pfoten" },
+      { id: "krone", name: "Krone", icon: "👑", preis: 270, platz: "kopf", bed: { art: "level", wert: 8 } },
+      { id: "medaille", name: "Goldmedaille", icon: "🏅", preis: 300, platz: "orden", bed: { art: "probe", wert: 100 } },
     ],
     zimmer: [
-      { id: "kissen", name: "Kuschelkissen", icon: "🛏️", preis: 20 },
-      { id: "teppich", name: "Teppich", icon: "🔮", preis: 110 },
-      { id: "pflanze", name: "Pflanze", icon: "🌿", preis: 60 },
-      { id: "lampe", name: "Stehlampe", icon: "💡", preis: 130 },
-      { id: "bild", name: "Bild", icon: "🖼️", preis: 90 },
-      { id: "ball", name: "Ball", icon: "⚽", preis: 25 },
-      { id: "bastel", name: "Bastelecke", icon: "🎨", preis: 30 },
-      { id: "regal", name: "Bücherregal", icon: "📚", preis: 35 },
-      { id: "lichter", name: "Lichterkette", icon: "✨", preis: 160 },
+      { id: "kissen", name: "Kuschelkissen", icon: "🛏️", preis: 10 },
+      { id: "teppich", name: "Teppich", icon: "🔮", preis: 65 },
+      { id: "pflanze", name: "Pflanze", icon: "🌿", preis: 35 },
+      { id: "lampe", name: "Stehlampe", icon: "💡", preis: 80 },
+      { id: "bild", name: "Bild", icon: "🖼️", preis: 55 },
+      { id: "ball", name: "Ball", icon: "⚽", preis: 15 },
+      { id: "bastel", name: "Bastelecke", icon: "🎨", preis: 20 },
+      { id: "regal", name: "Bücherregal", icon: "📚", preis: 20 },
+      { id: "lichter", name: "Lichterkette", icon: "✨", preis: 95 },
     ],
     // Für den Hund: nur Hundefutter und Hundesachen
     hund: {
@@ -1217,26 +1221,26 @@
         { id: "kaustange", name: "Kaustange", icon: "🥢", preis: 7 },
       ],
       zimmer: [
-        { id: "napf", name: "Futter- und Wassernapf", icon: "🥣", preis: 30 },
-        { id: "ball", name: "Ball", icon: "⚽", preis: 25 },
-        { id: "kauseil", name: "Kauseil", icon: "➰", preis: 30 },
-        { id: "ente", name: "Quietsche-Ente", icon: "🐤", preis: 35 },
-        { id: "leine", name: "Leine am Haken", icon: "🔗", preis: 40 },
-        { id: "frisbee", name: "Frisbee", icon: "🥏", preis: 45 },
-        { id: "pflanze", name: "Pflanze", icon: "🌿", preis: 60 },
-        { id: "kuscheltier", name: "Kuscheltier", icon: "🧸", preis: 60 },
-        { id: "decke", name: "Hundedecke", icon: "🛏️", preis: 70 },
-        { id: "bild", name: "Bild", icon: "🖼️", preis: 90 },
-        { id: "leckerliglas", name: "Leckerli-Glas", icon: "🍯", preis: 100 },
-        { id: "teppich", name: "Teppich", icon: "🔮", preis: 110 },
-        { id: "korb", name: "Hundekorb", icon: "🧺", preis: 120 },
-        { id: "lampe", name: "Stehlampe", icon: "💡", preis: 130 },
-        { id: "vorhang", name: "Vorhänge", icon: "🎪", preis: 140 },
-        { id: "lichter", name: "Lichterkette", icon: "✨", preis: 160 },
-        { id: "fotowand", name: "Fotowand mit Freunden", icon: "📸", preis: 200, bed: { art: "freunde", wert: 3 } },
-        { id: "tipi", name: "Kuschel-Tipi", icon: "⛺", preis: 280 },
-        { id: "sofa", name: "Hundesofa", icon: "🛋️", preis: 380 },
-        { id: "pokal", name: "Pokal", icon: "🏆", preis: 500, bed: { art: "missionen", wert: 20 } },
+        { id: "napf", name: "Futter- und Wassernapf", icon: "🥣", preis: 20 },
+        { id: "ball", name: "Ball", icon: "⚽", preis: 15 },
+        { id: "kauseil", name: "Kauseil", icon: "➰", preis: 20 },
+        { id: "ente", name: "Quietsche-Ente", icon: "🐤", preis: 20 },
+        { id: "leine", name: "Leine am Haken", icon: "🔗", preis: 25 },
+        { id: "frisbee", name: "Frisbee", icon: "🥏", preis: 25 },
+        { id: "pflanze", name: "Pflanze", icon: "🌿", preis: 35 },
+        { id: "kuscheltier", name: "Kuscheltier", icon: "🧸", preis: 35 },
+        { id: "decke", name: "Hundedecke", icon: "🛏️", preis: 40 },
+        { id: "bild", name: "Bild", icon: "🖼️", preis: 55 },
+        { id: "leckerliglas", name: "Leckerli-Glas", icon: "🍯", preis: 60 },
+        { id: "teppich", name: "Teppich", icon: "🔮", preis: 65 },
+        { id: "korb", name: "Hundekorb", icon: "🧺", preis: 70 },
+        { id: "lampe", name: "Stehlampe", icon: "💡", preis: 80 },
+        { id: "vorhang", name: "Vorhänge", icon: "🎪", preis: 85 },
+        { id: "lichter", name: "Lichterkette", icon: "✨", preis: 95 },
+        { id: "fotowand", name: "Fotowand mit Freunden", icon: "📸", preis: 120, bed: { art: "freunde", wert: 3 } },
+        { id: "tipi", name: "Kuschel-Tipi", icon: "⛺", preis: 170 },
+        { id: "sofa", name: "Hundesofa", icon: "🛋️", preis: 230 },
+        { id: "pokal", name: "Pokal", icon: "🏆", preis: 300, bed: { art: "missionen", wert: 20 } },
       ],
     },
   };
@@ -1244,6 +1248,7 @@
   // Hundefreundebuch und können zu Besuch kommen. Jeder Tag mit geschaffter Mission, an dem ein Freund zu Besuch ist,
   // bringt ein Freundschaftsherz. Bei 5 Herzen: beste Freunde und ein Geschenk.
   // «fakt» ist geprüftes Wissen zur Rasse, der Rest ist ausgedacht und zum Spaß.
+  // Seit Version 15 kosten Kleidung und Zimmersachen rund 40 % weniger.
   const FREUNDE = [
     { id: "lotte", name: "Lotte", rasse: "Dackel", preis: 50, bed: null, look: { fell: "#8b4a24", hell: "#b8723f", dunkel: "#5e2f14", ohren: "lang", klein: 0.9, lang: true },
       spiel: "Buddeln im Sandkasten", leckerli: "Karottenstückchen", trick: "Rolle rückwärts (fast)", motto: "Klein, aber mutig!", fakt: "Dackel wurden gezüchtet, um Dachse in ihrem Bau aufzuspüren. Daher kommt auch der Name." },
@@ -1323,6 +1328,21 @@
     s.traegt.push(id);
     return true;
   }
+  // Drei Räume für den Hund. Zimmersachen stehen in einem Raum oder sind weggeräumt.
+  const RAEUME = [{ id: "wohn", name: "Wohnzimmer" }, { id: "spiel", name: "Spielzimmer" }, { id: "schlaf", name: "Schlafzimmer" }];
+  const raumVon = (s, id) => (Object.prototype.hasOwnProperty.call(s.aufgestellt, id) ? s.aufgestellt[id] : "wohn");
+  function stelle(s, id, raum) {
+    if (!s.besitz.includes(id) || !ALLE_ZIMMER.some((x) => x.id === id)) return false;
+    if (raum !== "" && !RAEUME.some((r) => r.id === raum)) return false;
+    s.aufgestellt[id] = raum;
+    return true;
+  }
+  function wechsleRaum(s, schritt) {
+    const i = RAEUME.findIndex((r) => r.id === s.raum);
+    s.raum = RAEUME[(i + schritt + RAEUME.length) % RAEUME.length].id;
+    return s.raum;
+  }
+  const imRaum = (s) => s.besitz.filter((id) => raumVon(s, id) === s.raum);
   // Was es im Laden für dieses Tier gibt
   const laden = (art) => ({ snacks: art === "hund" ? SHOP.hund.snacks : SHOP.snacks, zubehoer: SHOP.zubehoer, zimmer: art === "hund" ? SHOP.hund.zimmer : SHOP.zimmer });
   const ALLE_SNACKS = SHOP.snacks.concat(SHOP.hund.snacks);
@@ -1338,7 +1358,7 @@
     if (s.muenzen < d.preis) return { ok: false, grund: "muenzen", fehlt: d.preis - s.muenzen };
     s.muenzen -= d.preis;
     if (snack) s.gefuettert++;
-    else { s.besitz.push(id); if (SHOP.zubehoer.includes(d) && !s.traegt.includes(id)) anziehen(s, id); }
+    else { s.besitz.push(id); if (SHOP.zubehoer.includes(d) && !s.traegt.includes(id)) anziehen(s, id); if (ALLE_ZIMMER.includes(d)) s.aufgestellt[id] = s.raum; }
     return { ok: true, ding: d, snack };
   }
   // Level aus XP: Level n beginnt bei 50·n·(n-1) XP (100, 300, 600, 1000, 1500 …)
@@ -1402,7 +1422,7 @@
     defaults, migrate, record, teilStand, bereitschaft, wackelt, sterneFuer,
     buildEtappe, buildProbe, planListe, planTag, etappenFuer,
     levelStart, level, rang, RAENGE, THEMES, tokenNoetig, spielStart, spielEnde, FINN_LEVEL, finnGeschafft,
-    SHOP, laden, shopDing, kaufe, FREUNDE, freund, bedingung, einladen, freundschaftsTag, anziehen, besteSerie, varianten, teileVon, ueberlappt, STUFEN, stufe, LOHN, erklaerungGeschafft,
+    SHOP, laden, shopDing, kaufe, RAEUME, raumVon, stelle, wechsleRaum, imRaum, FREUNDE, freund, bedingung, einladen, freundschaftsTag, anziehen, besteSerie, varianten, teileVon, ueberlappt, STUFEN, stufe, LOHN, erklaerungGeschafft,
     GEO, geoSvg, gerade, geoPx: px, lageVon, imBild,
     zahlText, divSchritte, divAblauf, divAnfaenge, divPruefe, divPasst, erzeugeDivision, erzeugeDetektiv, erzeugeUeberschlag, divText, ergebnisText,
   };

@@ -1048,6 +1048,8 @@
   }
 
   // ================= Tier =================
+  const raumName = (id) => (L.RAEUME.find((r) => r.id === id) || L.RAEUME[0]).name;
+  const nachbarRaum = (schritt) => { const i = L.RAEUME.findIndex((r) => r.id === S.raum); return L.RAEUME[(i + schritt + L.RAEUME.length) % L.RAEUME.length].id; };
   function tierSeite() {
     const reiter = ui.reiter || "futter";
     const angebot = L.laden(S.tier.art);
@@ -1056,8 +1058,9 @@
     if (reiter === "zimmer") liste = liste.concat(S.besitz.map(L.shopDing).filter((d) => d && !liste.some((x) => x.id === d.id) && !L.SHOP.zubehoer.some((x) => x.id === d.id)));
     const st = L.stufe(S.punkte), naechste = L.STUFEN[st + 1];
     return `${kopf(tierName(), true)}<main class="tier-seite">
-      <section class="zimmer-box gross${ui.mood ? " " + ui.mood : ""}" data-act="streicheln" aria-label="${esc(tierName())} streicheln">
-        ${TIER.zimmerSvg(S.tier.art, { besitz: S.besitz, traegt: S.traegt, stufe: st, mood: ui.mood || "froh", besuch: S.besuch ? L.freund(S.besuch) : null })}
+      <section class="zimmer-box gross${ui.mood ? " " + ui.mood : ""}${ui.lauf ? " " + ui.lauf : ""}" data-act="streicheln" aria-label="${esc(tierName())} streicheln">
+        ${TIER.zimmerSvg(S.tier.art, { besitz: L.imRaum(S), traegt: S.traegt, stufe: st, mood: ui.mood || "froh", besuch: S.besuch ? L.freund(S.besuch) : null, raum: S.raum })}
+        ${S.tier.art === "hund" ? `<span class="raum-name">${esc(raumName(S.raum))}</span><button class="raum-pfeil links" data-act="raum" data-arg="-1" aria-label="${esc(tierName())} geht ins ${esc(raumName(nachbarRaum(-1)))}">‹ ${esc(raumName(nachbarRaum(-1)))}</button><button class="raum-pfeil rechts" data-act="raum" data-arg="1" aria-label="${esc(tierName())} geht ins ${esc(raumName(nachbarRaum(1)))}">${esc(raumName(nachbarRaum(1)))} ›</button>` : ""}
         ${ui.sagt ? `<div class="sprechblase">${esc(ui.sagt)}</div>` : ""}
         ${ui.mood === "jubel" ? `<div class="herzen" aria-hidden="true"><i>❤</i><i>❤</i><i>❤</i></div>` : ""}
       </section>
@@ -1076,8 +1079,9 @@
         const hat = S.besitz.includes(d.id), an = S.traegt.includes(d.id);
         const b = L.bedingung(S, d.bed);
         const preis = `<span class="preis">${d.preis} ${TIER.muenze()}</span>`;
-        const unter = reiter === "futter" ? preis : hat ? (reiter === "zubehoer" ? (an ? "trägt es" : "anziehen") : "im Zimmer") : !b.ok ? `🔒 ${esc(b.text)}` : preis;
-        return `<button class="laden-ding${hat ? " hat" : ""}${an ? " an" : ""}${!hat && (S.muenzen < d.preis || !b.ok) ? " teuer" : ""}${!hat && !b.ok ? " gesperrt" : ""}" data-act="kaufen" data-arg="${d.id}" ${reiter === "zimmer" && hat ? "disabled" : ""}><span class="icon">${TIER.ladenIcon(d.id) || d.icon}</span><span>${esc(d.name)}</span><small>${unter}</small></button>`;
+        const wo = reiter === "zimmer" && hat ? L.raumVon(S, d.id) : null;
+        const unter = reiter === "futter" ? preis : hat ? (reiter === "zubehoer" ? (an ? "trägt es" : "anziehen") : wo === S.raum ? "steht hier · wegräumen" : wo === "" ? "weggeräumt · aufstellen" : `im ${esc(raumName(wo))} · herholen`) : !b.ok ? `🔒 ${esc(b.text)}` : preis;
+        return `<button class="laden-ding${hat ? " hat" : ""}${an || (wo && wo === S.raum) ? " an" : ""}${!hat && (S.muenzen < d.preis || !b.ok) ? " teuer" : ""}${!hat && !b.ok ? " gesperrt" : ""}" data-act="${reiter === "zimmer" && hat ? "aufstellen" : "kaufen"}" data-arg="${d.id}"><span class="icon">${TIER.ladenIcon(d.id) || d.icon}</span><span>${esc(d.name)}</span><small>${unter}</small></button>`;
       }).join("")}</div></main>`;
   }
   // Hundefreundebuch: alle Freunde als Karten, gesperrte als Silhouette mit Bedingung und Preis
@@ -1532,6 +1536,23 @@
       case "besuch": S.besuch = arg && S.freunde[arg] ? arg : ""; speichern(); if (arg) tierReagiert("jubel", "Besuch! Wuff!", 1800); else render(); return;
       case "theme": { const t = L.THEMES.find((x) => x.id === arg); if (t && level() >= t.ab) { S.theme = t.id; speichern(); render(); } return; }
       case "streicheln": if (ui.ansicht === "start") { gehe("tier", { reiter: "futter" }); return; } tierReagiert("jubel", pick(["Wuff.", "Noch mal.", "Kraulen ist gut."]), 1500); return;
+      case "raum": {
+        // Der Hund läuft aus dem Bild und kommt im nächsten Raum von der anderen Seite herein
+        if (ui.lauf) return;
+        const schritt = arg === "-1" ? -1 : 1, still = matchMedia("(prefers-reduced-motion: reduce)").matches;
+        if (still) { L.wechsleRaum(S, schritt); speichern(); render(); return; }
+        ui.lauf = schritt > 0 ? "raus-rechts" : "raus-links"; render();
+        setTimeout(() => { L.wechsleRaum(S, schritt); speichern(); ui.lauf = schritt > 0 ? "rein-links" : "rein-rechts"; render();
+          setTimeout(() => { ui.lauf = null; render(); }, 650); }, 600);
+        return;
+      }
+      case "aufstellen": {
+        const d = L.shopDing(arg); if (!d || !S.besitz.includes(d.id)) return;
+        const wo = L.raumVon(S, d.id);
+        L.stelle(S, d.id, wo === S.raum ? "" : S.raum); speichern(); render();
+        tierReagiert(null, wo === S.raum ? `${d.name} ist weggeräumt.` : `${d.name} steht jetzt im ${raumName(S.raum)}.`, 1800);
+        return;
+      }
       case "kaufen": {
         const d = L.shopDing(arg); if (!d) return;
         if (L.SHOP.zubehoer.includes(d) && S.besitz.includes(d.id)) { L.anziehen(S, d.id); speichern(); render(); return; }

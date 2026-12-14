@@ -266,6 +266,19 @@ await page.click("[data-act=tier-reiter][data-arg=zimmer]");
 ok((await page.locator("[data-act=kaufen][data-arg=korb]").count()) === 1 && (await page.locator("[data-act=kaufen][data-arg=napf]").count()) === 1 && (await page.locator("[data-act=kaufen]").count()) === 20, "Zimmer: 20 Sachen, darunter Hundekorb und Napf");
 for (const id of ["korb", "decke", "napf", "ente"]) await page.click(`[data-act=kaufen][data-arg=${id}]`);
 ok((await stand(page)).besitz.includes("korb") && (await stand(page)).besitz.includes("napf"), "Hundekorb und Napf gekauft");
+// Räume: Hund läuft ins Spielzimmer, Korb wird weggeräumt und dort wieder aufgestellt
+ok((await page.textContent(".raum-name")) === "Wohnzimmer" && (await stand(page)).raum === "wohn", "Räume: der Hund ist im Wohnzimmer");
+await page.click("[data-act=aufstellen][data-arg=korb]");
+ok((await stand(page)).aufgestellt.korb === "" && (await stand(page)).besitz.includes("korb"), "Räume: Korb weggeräumt, bleibt aber gekauft");
+await page.click('[data-act=raum][data-arg="1"]'); await page.waitForTimeout(1600);
+ok((await page.textContent(".raum-name")) === "Spielzimmer" && (await stand(page)).raum === "spiel", "Räume: der Hund läuft ins Spielzimmer");
+await page.click("[data-act=aufstellen][data-arg=korb]");
+ok((await stand(page)).aufgestellt.korb === "spiel", "Räume: Korb im Spielzimmer aufgestellt");
+await foto("09a-spielzimmer");
+await page.click('[data-act=raum][data-arg="1"]'); await page.waitForTimeout(1600);
+await foto("09a-schlafzimmer");
+await page.click('[data-act=raum][data-arg="-1"]'); await page.click('[data-act=raum][data-arg="-1"]'); await page.waitForTimeout(3400);
+ok((await stand(page)).raum === "wohn" || (await stand(page)).raum === "spiel", "Räume: zurücklaufen klappt, ein Doppeltipp stört nicht");
 // Hundefreunde: Freundebuch, Einladen kostet Münzen, manche Freunde erst nach mehr Arbeit
 await page.click("[data-act=tier-reiter][data-arg=freunde]");
 ok((await page.locator(".freund-karte").count()) === 12 && (await page.textContent("main")).includes("Hundefreundebuch"), "Hundefreundebuch mit zwölf Freunden");
@@ -283,7 +296,7 @@ await page.click("[data-act=tier-reiter][data-arg=zimmer]");
 ok((await page.locator(".freund-im-zimmer").count()) === 1, "der Freund ist im Zimmer zu sehen");
 await page.evaluate(() => { window.__LN.stand().besitz.push("pflanze", "ball"); window.__LN.speichern(); });
 await page.click("[data-act=tier-reiter][data-arg=futter]"); await page.click("[data-act=tier-reiter][data-arg=zimmer]");
-ok((await page.locator("[data-act=kaufen][data-arg=pflanze]").count()) === 1 && (await page.locator("[data-act=kaufen][data-arg=ball]").count()) === 1, "früher gekaufte Sachen bleiben sichtbar, nichts doppelt");
+ok((await page.locator(".laden [data-arg=pflanze]").count()) === 1 && (await page.locator(".laden [data-arg=ball]").count()) === 1, "früher gekaufte Sachen bleiben sichtbar, nichts doppelt");
 await foto("09-tier");
 await page.click("[data-act=streicheln]");
 ok((await page.locator(".herzen").count()) === 1, "Streicheln zeigt Herzen");

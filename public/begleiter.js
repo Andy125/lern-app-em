@@ -235,12 +235,16 @@
     o = o || {};
     const besitz = o.besitz || [];
     // Wand und Boden reichen über den Bildrand hinaus, damit das Zimmer auch in breiten Rahmen voll ist
-    let s = `<rect x="-800" y="-200" width="2000" height="396" fill="#fbe9d0"/><rect x="-800" y="196" width="2000" height="300" fill="#e3bc8c"/>`;
-    s += [216, 236].map((y) => `<line x1="-800" y1="${y}" x2="1200" y2="${y}" stroke="#d4a873" stroke-width="2"/>`).join("");
-    s += `<rect x="34" y="34" width="96" height="76" rx="6" fill="#fff"/><rect x="40" y="40" width="84" height="64" fill="#cde7f7"/><line x1="82" y1="40" x2="82" y2="104" stroke="#fff" stroke-width="5"/><line x1="40" y1="72" x2="124" y2="72" stroke="#fff" stroke-width="5"/>`;
+    // Drei Räume: gleiche Möbelplätze, eigene Wand, eigener Boden, eigene Deko
+    const R = { wohn: ["#fbe9d0", "#e3bc8c", "#d4a873"], spiel: ["#dff4e8", "#c9a273", "#b38a5c"], schlaf: ["#dfe3f6", "#b89a86", "#a3846f"] }[o.raum] || ["#fbe9d0", "#e3bc8c", "#d4a873"];
+    let s = `<rect x="-800" y="-200" width="2000" height="396" fill="${R[0]}"/><rect x="-800" y="196" width="2000" height="300" fill="${R[1]}"/>`;
+    s += [216, 236].map((y) => `<line x1="-800" y1="${y}" x2="1200" y2="${y}" stroke="${R[2]}" stroke-width="2"/>`).join("");
+    if (o.raum === "spiel") s += [0, 1, 2, 3, 4, 5, 6, 7, 8, 9].map((i) => `<path d="M${150 + i * 25} 8 l12 0 l-6 14 z" fill="${["#ff6b6b", "#ffd93d", "#6bcB77", "#4d96ff"][i % 4]}"/>`).join("") + `<path d="M150 8 Q275 16 400 8" stroke="#8a6a50" stroke-width="1.5" fill="none"/>` + [[175, 70, "#ffd93d"], [300, 60, "#ff6b6b"], [240, 110, "#4d96ff"]].map(([x, y, c]) => `<path d="M${x} ${y - 9} l2.6 6 6.4 .6 -4.9 4.3 1.5 6.3 -5.6 -3.4 -5.6 3.4 1.5 -6.3 -4.9 -4.3 6.4 -.6z" fill="${c}" opacity=".75"/>`).join("");
+    if (o.raum === "schlaf") s += `<g opacity=".55">${[[180, 40], [230, 85], [290, 30], [350, 90], [205, 140], [320, 150]].map(([x, y]) => `<circle cx="${x}" cy="${y}" r="2.2" fill="#fff8c8"/>`).join("")}</g>`;
+    s += `<rect x="34" y="34" width="96" height="76" rx="6" fill="#fff"/><rect x="40" y="40" width="84" height="64" fill="${o.raum === "schlaf" ? "#2a3566" : "#cde7f7"}"/>${o.raum === "schlaf" ? `<circle cx="104" cy="58" r="9" fill="#fff4c2"/><circle cx="108" cy="55" r="8" fill="#2a3566"/><circle cx="58" cy="52" r="1.6" fill="#fff"/><circle cx="70" cy="88" r="1.3" fill="#fff"/>` : ""}<line x1="82" y1="40" x2="82" y2="104" stroke="#fff" stroke-width="5"/><line x1="40" y1="72" x2="124" y2="72" stroke="#fff" stroke-width="5"/>`;
     for (const z of ZIMMER_REIHE) if (besitz.includes(z)) s += ZIMMER[z];
     const tier = tierSvg(art, { mood: o.mood, stufe: o.stufe, traegt: o.traegt, nurInhalt: true });
-    s += `<g class="tier-im-zimmer" transform="translate(115 66) scale(0.85)">${tier}</g>`;
+    s += `<g class="tier-lauf"><g class="tier-im-zimmer" transform="translate(115 66) scale(0.85)">${tier}</g></g>`;
     if (o.besuch) s += `<g class="freund-im-zimmer" transform="translate(${o.besuch.look.gross ? -14 : -4} ${o.besuch.look.gross ? 112 : 126}) scale(${0.55 * (o.besuch.look.gross || o.besuch.look.klein || 1)})">${freundSvg(o.besuch, { nurInhalt: true, mood: o.mood })}</g>`;
     for (const z of VORNE_REIHE) if (besitz.includes(z)) s += VORNE[z];
     return `<svg class="zimmer-svg" viewBox="0 0 400 260" role="img" aria-label="Zimmer">${s}</svg>`;

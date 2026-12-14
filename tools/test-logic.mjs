@@ -463,9 +463,10 @@ for (const roh of [null, undefined, "kaputt", 42, [], { muenzen: "abc" }, { fort
   const zub = L.SHOP.zubehoer, zim = L.SHOP.hund.zimmer;
   ok(zub.length === 17 && zim.length === 20, `doppelt so viel im Laden (${zub.length} Outfit-Teile, ${zim.length} Zimmer-Sachen)`);
   ok(new Set(zub.map((d) => d.id)).size === zub.length && new Set(zim.map((d) => d.id)).size === zim.length, "jede Sache nur einmal im Laden");
-  ok(zub.every((d) => d.platz) && zub.every((d) => d.preis >= 30) && zim.every((d) => d.preis >= 25), "jedes Outfit-Teil hat eine Körperstelle, nichts ist geschenkt");
+  ok(zub.every((d) => d.platz) && zub.every((d) => d.preis >= 20) && zim.every((d) => d.preis >= 15), "jedes Outfit-Teil hat eine Körperstelle, nichts ist geschenkt (seit Version 15 günstiger)");
   const summe = zub.concat(zim).reduce((a, d) => a + d.preis, 0) + L.FREUNDE.reduce((a, f) => a + f.preis, 0);
-  ok(summe > 7000, `alles zusammen kostet viel (${summe} Münzen), das reicht für viele Wochen`);
+  ok(summe > 5000, `alles zusammen kostet genug (${summe} Münzen), das reicht für viele Wochen`);
+  ok(L.SHOP.zubehoer.every((d) => d.preis >= 10 && d.preis <= 300) && L.SHOP.hund.zimmer.every((d) => d.preis >= 10 && d.preis <= 300), "Kleidung und Zimmersachen kosten zwischen 10 und 300 Münzen (seit Version 15 günstiger)");
   const fsum = L.FREUNDE.reduce((a, f) => a + f.preis, 0);
   ok(fsum <= 2000 && L.FREUNDE.every((f, i) => f.preis >= 50 && (i === 0 || f.preis > L.FREUNDE[i - 1].preis)), `Hundefreunde günstiger, aber nicht geschenkt (${fsum} Münzen für alle zwölf)`);
   ok(L.FREUNDE.length === 12 && L.FREUNDE.every((f) => f.name && f.rasse && f.fakt && f.trick && f.motto), "zwölf Hundefreunde mit Steckbrief");
@@ -597,6 +598,23 @@ for (const fach of FAECHER) {
   ok(s.spiele.finn.stufe === L.FINN_LEVEL - 1, "nach dem letzten Level bleibt es beim letzten Level");
   const wieder = L.migrate(JSON.parse(JSON.stringify(s)));
   ok(wieder.spiele.finn.stufe === L.FINN_LEVEL - 1, "Finn-Fortschritt übersteht Speichern und Laden");
+}
+
+// ---------- Räume: Wohnzimmer, Spielzimmer, Schlafzimmer ----------
+{
+  const alt = L.migrate({ v: 3, besitz: ["korb", "ball", "halsband"], traegt: ["halsband"] });
+  ok(alt.raum === "wohn" && Object.keys(alt.aufgestellt).length === 0 && L.imRaum(alt).includes("korb") && L.imRaum(alt).includes("ball"), "alter Stand: alles steht wie bisher im Wohnzimmer");
+  ok(L.stelle(alt, "korb", "") && !L.imRaum(alt).includes("korb") && alt.besitz.includes("korb"), "Korb wegräumen: bleibt gekauft, steht aber nicht mehr im Raum");
+  ok(L.wechsleRaum(alt, 1) === "spiel" && L.imRaum(alt).length === 0, "Hund geht ins Spielzimmer: dort steht noch nichts");
+  ok(L.stelle(alt, "korb", alt.raum) && L.imRaum(alt).includes("korb") && L.raumVon(alt, "korb") === "spiel", "Korb im Spielzimmer aufstellen");
+  ok(L.wechsleRaum(alt, 1) === "schlaf" && L.wechsleRaum(alt, 1) === "wohn" && L.wechsleRaum(alt, -1) === "schlaf", "Räume wechseln im Kreis, in beide Richtungen");
+  ok(!L.stelle(alt, "sofa", "wohn") && !L.stelle(alt, "korb", "keller"), "nur Gekauftes und nur echte Räume");
+  const wieder = L.migrate(JSON.parse(JSON.stringify(alt)));
+  ok(wieder.raum === "schlaf" && wieder.aufgestellt.korb === "spiel" && L.imRaum(wieder).length === 0, "Räume und Plätze überstehen Speichern und Laden");
+  const kaputt = L.migrate({ raum: "dach", aufgestellt: { korb: "keller", ball: "", napf: "spiel" } });
+  ok(kaputt.raum === "wohn" && !("korb" in kaputt.aufgestellt) && kaputt.aufgestellt.ball === "" && kaputt.aufgestellt.napf === "spiel", "kaputte Raumangaben werden repariert");
+  const k = L.defaults(); k.muenzen = 999; k.raum = "schlaf";
+  ok(L.kaufe(k, "korb").ok && L.raumVon(k, "korb") === "schlaf", "Gekauftes erscheint in dem Raum, in dem der Hund gerade ist");
 }
 
 ende();
