@@ -20,7 +20,7 @@ button{font:inherit;color:inherit;touch-action:manipulation}
 .embed body{padding:0}.embed .top,.embed .help{display:none!important}
 .embed .case{max-width:none;margin:0;border-radius:0;padding:8px 10px 10px;box-shadow:none;background:#120d2b}
 .embed .screen{display:grid;place-items:center}.embed .screen canvas{width:min(100%,calc((100vh - 112px)*16/9));height:auto;max-width:100%}
-.embed .pad{display:flex!important}.embed .controls{justify-content:space-between!important;margin-top:8px}
+.embed .pad{display:flex!important;gap:0}.embed .pad button+button{margin-left:10px}.embed .mid{gap:0}.embed .mid button+button{margin-left:8px}.embed .controls{justify-content:space-between!important;margin-top:8px}
 </style>
 <script>if(window.FINN_CFG&&window.FINN_CFG.embed)document.documentElement.classList.add('embed')</script>
 </head>
@@ -643,8 +643,13 @@ var __spreadValues = (a, b) => {
     }
   }, syncTouch2 = function() {
     touch.l = touch.r = touch.j = touch.t = 0;
-    for (const k of held.values()) if (k) touch[k] = 1;
-    btns.forEach((b) => b.classList.toggle("on", !!touch[b.dataset.k]));
+    held.forEach((k) => {
+      if (k) touch[k] = 1;
+    });
+    btns.forEach((b) => {
+      if (touch[b.getAttribute("data-k")]) b.classList.add("on");
+      else b.classList.remove("on");
+    });
   }, unlockAudio2 = function() {
     if (!muted && !ac) try {
       ac = new (window.AudioContext || window.webkitAudioContext)();
@@ -4657,6 +4662,44 @@ var __spreadValues = (a, b) => {
     tap = { x: (e.clientX - r.left) / r.width, y: (e.clientY - r.top) / r.height };
     unlockAudio2();
   });
+  if (!window.PointerEvent) {
+    const tKey = (t) => {
+      const el = document.elementFromPoint(t.clientX, t.clientY);
+      const b = el && el.closest ? el.closest("[data-k]") : null;
+      return b ? b.getAttribute("data-k") : null;
+    };
+    Array.prototype.forEach.call(document.querySelectorAll(".pad"), (pad) => {
+      pad.addEventListener("touchstart", (e) => {
+        e.preventDefault();
+        for (let i = 0; i < e.changedTouches.length; i++) {
+          const t = e.changedTouches[i];
+          held.set("t" + t.identifier, tKey(t));
+        }
+        syncTouch2();
+        unlockAudio2();
+      }, { passive: false });
+      pad.addEventListener("touchmove", (e) => {
+        e.preventDefault();
+        for (let i = 0; i < e.changedTouches.length; i++) {
+          const t = e.changedTouches[i];
+          if (held.has("t" + t.identifier)) held.set("t" + t.identifier, tKey(t));
+        }
+        syncTouch2();
+      }, { passive: false });
+      const los = (e) => {
+        for (let i = 0; i < e.changedTouches.length; i++) held.delete("t" + e.changedTouches[i].identifier);
+        syncTouch2();
+      };
+      pad.addEventListener("touchend", los);
+      pad.addEventListener("touchcancel", los);
+    });
+    cv.addEventListener("touchstart", (e) => {
+      e.preventDefault();
+      const t = e.changedTouches[0], r = cv.getBoundingClientRect();
+      tap = { x: (t.clientX - r.left) / r.width, y: (t.clientY - r.top) / r.height };
+      unlockAudio2();
+    }, { passive: false });
+  }
   const pzB = document.getElementById("pz"), muB = document.getElementById("mu");
   pzB.addEventListener("click", togglePause2);
   muB.addEventListener("click", toggleMute2);
