@@ -783,9 +783,10 @@
   function papierHtml(t) {
     return `<section class="papier"><div class="papier-kopf">✏️ ${esc(["Heft oder Blatt", "Bleistift"].concat(t.papier.material).join(", "))}</div><ol>${t.papier.schritte.map((x) => `<li>${esc(x)}</li>`).join("")}</ol></section>${t.art !== "selbst" ? `<p class="papier-frage">${esc(t.frage)}</p>` : ""}`;
   }
+  // Über der Zeichnung liegt ein durchsichtiger Knopf: Safari auf älteren iPads (iOS 12) löst auf einem bloßen SVG keinen Klick aus.
   function gitterHtml(t, R, probe, fertig, loes) {
     const ant = R.antwort, offen = t.schritte.findIndex((_, i) => !ant[i]), voll = offen < 0, n = t.schritte.length;
-    let h = `<figure class="fig geo-fig gitter-fig${fertig ? "" : " aktiv"}">${L.FIG.gitterSvg(t, ant, { loesung: loes, gut: fertig && !loes, attr: fertig ? "" : 'data-act="gitter"' })}</figure>`;
+    let h = `<figure class="fig geo-fig gitter-fig${fertig ? "" : " aktiv"}">${L.FIG.gitterSvg(t, ant, { loesung: loes, gut: fertig && !loes })}${fertig ? "" : `<button type="button" class="gitter-tipp" data-act="gitter" aria-label="Zeichenfeld: auf einen Gitterpunkt tippen"></button>`}</figure>`;
     if (fertig) return h;
     const name = voll ? "" : t.schritte[offen].name;
     h += `<p class="gitter-info" role="status">${voll ? "Passt alles? Dann prüfen. Zum Ändern tippst du einen Punkt noch einmal an." : name ? `Tippe auf das Gitter: <b>${esc(name)}</b>${n > 1 ? ` (${offen + 1} von ${n})` : ""}` : n > 1 ? `Tippe Punkt ${offen + 1} von ${n} an.` : "Tippe einen Punkt an."}</p>`;
@@ -1193,7 +1194,7 @@
       const t = L.makeTask(f, e.teil, e.modus, e.seed); if (!t) return "";
       const bild = t.loesungBild || (t.art === "gitter" ? L.FIG.gitterSvg(t, null, { loesung: true }) : t.bild);
       const lk = loesungKasten(t) || (t.art === "mehr" ? `Richtig ist: <b>${esc(t.loesung.join(", "))}</b>` : "");
-      return `<details class="kor ${e.ok ? "gut" : e.punkte ? "halb" : "falsch"}"><summary><span class="kor-zeichen">${e.ok ? "✓" : e.punkte ? "~" : "✗"}</span><span>${i + 1}. ${esc(L.teilById(f, e.teil).name)}</span><b>${e.punkte}/${e.max}</b></summary>
+      return `<details class="kor ${e.ok ? "gut" : e.punkte ? "halb" : "falsch"}"><summary><span class="kor-kopf"><span class="kor-zeichen">${e.ok ? "✓" : e.punkte ? "~" : "✗"}</span><span>${i + 1}. ${esc(L.teilById(f, e.teil).name)}</span><b>${e.punkte}/${e.max}</b></span></summary>
         <div class="kor-innen">${t.papier ? `<ol>${t.papier.schritte.map((x) => `<li>${esc(x)}</li>`).join("")}</ol>` : ""}<p><b>${esc(t.frage)}</b>${t.text ? "<br>" + esc(t.text) : ""}</p>${bild ? `<figure class="fig geo-fig">${bild}</figure>` : ""}<p>Deine Antwort: ${esc(antwortText(t, e))}</p>${!e.ok && lk && t.art !== "selbst" ? `<p>${lk}</p>` : ""}<p class="leise">${esc(t.erklaerung)}</p></div></details>`;
     }).join("")}</section>`;
   }
@@ -1733,7 +1734,7 @@
         return;
       }
       case "gitter": {
-        const ev = window.__letzterKlick, t = R && R.task; if (!ev || !t || t.art !== "gitter") return;
+        const ev = window.__letzterKlick, t = R && R.task; if (!ev || !t || t.art !== "gitter" || (!ev.clientX && !ev.clientY)) return; // (0|0): mit der Tastatur ausgelöst
         const b = el.getBoundingClientRect(), p = L.FIG.gitterPunkt(t.g, (ev.clientX - b.left) / b.width, (ev.clientY - b.top) / b.height);
         const i = R.antwort.findIndex((x) => x && x[0] === p[0] && x[1] === p[1]);
         if (i >= 0) { if (!(R.fest || [])[i]) R.antwort[i] = null; }
@@ -1913,12 +1914,17 @@
       }
     }
   }
+  // Genaue Fingerposition merken: Der Klick, den Safari danach selbst erzeugt, kann leicht verschoben sein
+  let finger = null;
+  document.addEventListener("touchend", (e) => { const t = e.changedTouches && e.changedTouches[0]; finger = t ? { clientX: t.clientX, clientY: t.clientY, zeit: Date.now() } : null; }, { passive: true });
   document.addEventListener("click", (e) => {
     const el = e.target.closest("[data-act]");
     if (!el || el.disabled) return;
     if (el.id === "eltern-knopf") return;
     e.preventDefault();
-    window.__letzterKlick = { clientX: e.clientX, clientY: e.clientY };
+    const b = el.getBoundingClientRect(), f = finger && Date.now() - finger.zeit < 800 && finger.clientX >= b.left && finger.clientX <= b.right && finger.clientY >= b.top && finger.clientY <= b.bottom ? finger : e;
+    finger = null;
+    window.__letzterKlick = { clientX: f.clientX, clientY: f.clientY };
     act(el.getAttribute("data-act"), el.getAttribute("data-arg"), el);
   });
   document.addEventListener("keydown", (e) => {

@@ -43,12 +43,24 @@ async function tippe(page, t, nr) {
   else await page.click(sel);
 }
 
-// Auf einen Gitterpunkt tippen, so wie mit dem Finger
+// Safari auf älteren iPads löst nur dort einen Klick aus, wo ein echtes Bedienelement liegt oder «cursor: pointer» gilt.
+// Chrome ist großzügiger, deshalb wird die Regel hier nachgestellt. Geprüft wird auch, was an der Stelle wirklich oben liegt.
+export const ohneIosKlick = (page) => page.evaluate(() => {
+  const echt = (e) => /^(BUTTON|A|INPUT|LABEL|SELECT|SUMMARY)$/.test(e.tagName) || getComputedStyle(e).cursor === "pointer";
+  const raus = [];
+  for (const e of document.querySelectorAll("#app [data-act]")) {
+    if (e.disabled) continue;
+    const b = e.getBoundingClientRect(); if (!b.width || !b.height) continue;
+    if (!echt(e) || getComputedStyle(e).pointerEvents === "none") raus.push(e.tagName + " " + e.getAttribute("data-act"));
+  }
+  return raus;
+});
+// Auf einen Gitterpunkt tippen, mit echter Fingerberührung
 export async function tippeGitter(page, t, p) {
   await page.locator("[data-act=gitter]").scrollIntoViewIfNeeded();
   const b = await page.locator("[data-act=gitter]").boundingBox();
   const [x, y] = await page.evaluate(([g, p]) => window.LN.FIG.gitterAnteil(g, p), [t.g, p]);
-  await page.mouse.click(b.x + x * b.width, b.y + y * b.height);
+  await page.touchscreen.tap(b.x + x * b.width, b.y + y * b.height);
 }
 // Nach einer Prüfung: gezeichnete Aufgaben selbst korrigieren
 export async function korrigiere(page, wert = "ja") {
