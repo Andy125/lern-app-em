@@ -1,281 +1,274 @@
-// Mathematik Klasse 5, Gymnasium Baden-Württemberg: schriftlich dividieren.
-// Nach dem Bildungsplan 2016 (Klassen 5/6): natürliche Zahlen schriftlich dividieren, Divisor höchstens zweistellig,
-// mit Überschlag und Probe. Aufgaben selbst geschrieben; die Rechnungen erzeugt die App aus Startwerten (logic.js),
-// deshalb kommen immer neue Zahlen und nichts lässt sich auswendig lernen.
-// Jedes Thema hat «erklaerung»: Folien mit Bild oder durchgerechnetem Beispiel und einem Check am Ende.
-// {hund} wird in der App durch den Namen des Hundes zu Hause ersetzt, sonst «dein Hund». Keine Fürwörter für den Hund.
+// Mathematik Klasse 5, Gymnasium Baden-Württemberg: Figuren. Vorbereitung auf die zweite Klassenarbeit.
+// Sechs Themen: parallele und senkrechte Geraden, Koordinatensystem, Achsensymmetrie, Punktsymmetrie, besondere Vierecke, Kreise.
+// Aufgaben selbst geschrieben. Zahlen und Figuren erzeugt die App jedes Mal neu (figuren.js und logic.js, Abschnitt Geometrie).
+// «kann» sind die Fähigkeiten für die Ampel, «pruefung» ist der Bauplan für Prüfungs-Check und Probe-Klassenarbeit
+// (k: Karte, m: Modus, p: Punkte, a: kommt auch in der Klassenarbeit vor).
+// {hund} wird in der App durch den Namen des Hundes ersetzt. Keine Fürwörter für den Hund.
 (function (root) {
   "use strict";
   const F = root.LN_FAECHER || (root.LN_FAECHER = []);
+  const { zeichne, ecken, figEl, farben } = root.LN.FIG;
+  const { LILA, GRUEN, ORANGE, TEXT, GRAU } = farben, BLAU = "#2a6fdb";
+  const kasten = (X, Y, els) => zeichne({ X, Y, achsen: false }, els);
+  const ks = (X, Y, els) => zeichne({ X, Y, achsen: true }, els);
+  const gerade = (p, d, name, farbe, mehr) => Object.assign({ t: "gerade", p, d, name, farbe }, mehr || {});
+  const punkt = (p, name, farbe, weg) => ({ t: "punkt", p, name, farbe, weg });
+  const text = (p, t, farbe, gr) => ({ t: "text", p, text: t, farbe, gr });
+  const strich = (a, b, farbe, name) => ({ t: "strecke", a, b, farbe: farbe || GRAU, strich: true, dick: 2, name });
 
-  // ---------- Zeichenhilfen für die Erklär-Bilder ----------
-  // Jedes Bild ist ein fertiges SVG, 640 breit
-  const svg = (hoehe, innen) => `<svg viewBox="0 0 640 ${hoehe}" role="img" aria-hidden="true">${innen}</svg>`;
-  const LILA = "#4b3fb0", TEXT = "#2b2550", LEISE = "#7a7399";
-  const schrift = (x, y, t, gr, farbe, extra) => `<text x="${x}" y="${y}" font-size="${gr || 16}" fill="${farbe || TEXT}" font-family="Sora, system-ui, sans-serif"${extra ? " " + extra : ""}>${t}</text>`;
-  // Geld: Hunderter-Schein, Zehner-Schein, Ein-Euro-Münze
-  function geld(typ, x, y) {
-    if (typ === "h") return `<rect x="${x}" y="${y}" width="46" height="24" rx="4" fill="#a8d8a2" stroke="#4f8f4b" stroke-width="2"/>` + schrift(x + 23, y + 17, "100", 13, "#2f5d2c", 'text-anchor="middle" font-weight="700"');
-    if (typ === "z") return `<rect x="${x}" y="${y}" width="34" height="20" rx="3" fill="#f6b3ad" stroke="#c0605a" stroke-width="2"/>` + schrift(x + 17, y + 14.5, "10", 12, "#7a2d28", 'text-anchor="middle" font-weight="700"');
-    return `<circle cx="${x + 10}" cy="${y + 10}" r="10" fill="#f3d27a" stroke="#b8912e" stroke-width="2"/>` + schrift(x + 10, y + 14.5, "1", 12, "#6b5212", 'text-anchor="middle" font-weight="700"');
-  }
-  const GROESSE = { h: [52, 30], z: [40, 25], e: [25, 25] };
-  function stapel(typ, n, x0, y0, proZeile) {
-    let s = "";
-    for (let i = 0; i < n; i++) s += geld(typ, x0 + (i % proZeile) * GROESSE[typ][0], y0 + Math.floor(i / proZeile) * GROESSE[typ][1]);
-    return s;
-  }
-  // Oben: was noch zu verteilen ist (Hunderter, Zehner, Einer). Unten: was jedes der drei Kinder schon hat.
-  function verteilBild(topf, je, notiz) {
-    let s = `<rect x="0" y="0" width="640" height="340" fill="#fffdf8"/>` + schrift(16, 26, "Noch zu verteilen", 16, LILA, 'font-weight="700"');
-    [["h", "Hunderter"], ["z", "Zehner"], ["e", "Einer"]].forEach(([typ, name], i) => {
-      const x = 16 + i * 210;
-      s += `<rect x="${x}" y="38" width="196" height="136" rx="12" fill="#f1eefb" stroke="#d9d3ee" stroke-width="2"/>` + schrift(x + 12, 58, name + ": " + topf[typ], 14, LEISE, 'font-weight="700"');
-      s += stapel(typ, topf[typ], x + 12, 68, typ === "h" ? 3 : typ === "z" ? 4 : 7);
-    });
-    ["Du", "Zoe", "Ben"].forEach((name, i) => {
-      const x = 16 + i * 210;
-      s += `<rect x="${x}" y="186" width="196" height="146" rx="12" fill="#fff" stroke="#b7a8ff" stroke-width="2"/>` + schrift(x + 12, 208, name, 15, LILA, 'font-weight="700"');
-      s += stapel("h", je.h, x + 12, 218, 3) + stapel("z", je.z, x + 12, 252, 4) + stapel("e", je.e, x + 12, 284, 7);
-    });
-    if (notiz) s += `<rect x="330" y="8" width="296" height="26" rx="8" fill="#F2773A"/>` + schrift(478, 26, notiz, 14, "#fff", 'text-anchor="middle" font-weight="700"');
-    return s;
-  }
-  // Leckerli als kleiner Knochen
-  const leckerli = (x, y) => `<g transform="translate(${x} ${y})"><rect x="-10" y="-3.5" width="20" height="7" rx="3" fill="#f3ead8" stroke="#8a7a62" stroke-width="1.6"/><circle cx="-10" cy="-3.5" r="4" fill="#f3ead8" stroke="#8a7a62" stroke-width="1.6"/><circle cx="-10" cy="3.5" r="4" fill="#f3ead8" stroke="#8a7a62" stroke-width="1.6"/><circle cx="10" cy="-3.5" r="4" fill="#f3ead8" stroke="#8a7a62" stroke-width="1.6"/><circle cx="10" cy="3.5" r="4" fill="#f3ead8" stroke="#8a7a62" stroke-width="1.6"/></g>`;
-  const napf = (x, y, n) => {
-    let s = `<path d="M${x - 70} ${y} Q${x} ${y + 70} ${x + 70} ${y} Z" fill="#5AA9FF" stroke="#2a6fdb" stroke-width="3"/><ellipse cx="${x}" cy="${y}" rx="70" ry="12" fill="#cfe5ff" stroke="#2a6fdb" stroke-width="3"/>`;
-    for (let i = 0; i < n; i++) s += leckerli(x - 33 + (i % 3) * 33, y - 14 - Math.floor(i / 3) * 16);
-    return s;
-  };
-  const tuete = (x, y, n, k) => {
-    let s = `<g transform="translate(${x} ${y}) scale(${k})"><path d="M0 0 L90 0 L82 96 L8 96 Z" fill="#ffe7c9" stroke="#c08a4a" stroke-width="3"/>`;
-    for (let i = 0; i < n; i++) s += leckerli(28 + (i % 2) * 34, 22 + Math.floor(i / 2) * 25);
-    return s + "</g>";
-  };
-  function napfBild() {
-    let s = `<rect width="640" height="230" fill="#fffdf8"/>`;
-    s += napf(120, 140, 4) + napf(320, 140, 4) + napf(520, 140, 4);
-    return s + schrift(320, 40, "12 Leckerli, 3 Näpfe: in jeden Napf 4", 20, TEXT, 'text-anchor="middle" font-weight="700"') + schrift(320, 215, "12 : 3 = 4", 22, LILA, 'text-anchor="middle" font-weight="700"');
-  }
-  function tuetenBild(gesamt, proTuete) {
-    const voll = Math.floor(gesamt / proTuete), rest = gesamt % proTuete;
-    let s = `<rect width="640" height="230" fill="#fffdf8"/>`;
-    const n = voll + (rest ? 1 : 0), k = Math.min(1, 610 / (n * 110)), w = 110 * k, start = 320 - (n * w - 20 * k) / 2;
-    for (let i = 0; i < voll; i++) s += tuete(start + i * w, 60 + (1 - k) * 48, proTuete, k);
-    if (rest) { for (let i = 0; i < rest; i++) s += leckerli(start + voll * w + 22 + (i % 2) * 30, 120 + Math.floor(i / 2) * 22); s += schrift(start + voll * w + 38, 182, "übrig", 15, "#c0605a", 'text-anchor="middle" font-weight="700"'); }
-    s += schrift(320, 36, `${gesamt} Leckerli, immer ${proTuete} in eine Tüte`, 20, TEXT, 'text-anchor="middle" font-weight="700"');
-    return s + schrift(320, 215, `${gesamt} : ${proTuete} = ${voll}${rest ? " Rest " + rest : ""}`, 22, LILA, 'text-anchor="middle" font-weight="700"');
-  }
-  // Die Namen der Zahlen beim Teilen
-  function namenBild() {
-    let s = `<rect width="640" height="200" fill="#fffdf8"/>`;
-    [[150, "84"], [240, ":"], [320, "4"], [400, "="], [490, "21"]].forEach(([x, t]) => { s += schrift(x, 80, t, 46, TEXT, 'text-anchor="middle" font-weight="700"'); });
-    const pfeil = (x, name, unter, farbe) => `<line x1="${x}" y1="100" x2="${x}" y2="130" stroke="${farbe}" stroke-width="3"/><path d="M${x - 6} 106 L${x} 96 L${x + 6} 106 Z" fill="${farbe}"/>` + schrift(x, 156, name, 20, farbe, 'text-anchor="middle" font-weight="700"') + schrift(x, 180, unter, 14, LEISE, 'text-anchor="middle"');
-    return s + pfeil(150, "Dividend", "wird geteilt", "#e5662a") + pfeil(320, "Divisor", "teilt", "#2a6fdb") + pfeil(490, "Quotient", "Ergebnis", "#0f9c7e");
-  }
-  // Überschlag: runden, im Kopf teilen, vergleichen
-  function ueberschlagBild() {
-    let s = `<rect width="640" height="220" fill="#fffdf8"/>`;
-    s += schrift(30, 50, "4 218 : 6", 30, TEXT, 'font-weight="700"') + schrift(240, 50, "≈", 30, LEISE) + schrift(290, 50, "4 200 : 6 = 700", 30, LILA, 'font-weight="700"');
-    s += `<rect x="30" y="80" width="270" height="56" rx="12" fill="#d8f7ee" stroke="#0f9c7e" stroke-width="2"/>` + schrift(165, 116, "703  passt zu 700", 22, "#0b6b56", 'text-anchor="middle" font-weight="700"');
-    s += `<rect x="330" y="80" width="280" height="56" rx="12" fill="#ffe3e7" stroke="#d9475c" stroke-width="2"/>` + schrift(470, 116, "73  viel zu klein", 22, "#a3283a", 'text-anchor="middle" font-weight="700"');
-    return s + schrift(320, 186, "Runde so, dass du im Kopf teilen kannst.", 18, TEXT, 'text-anchor="middle"');
-  }
+  // ---------- Bilder für die Erklärungen ----------
+  const bildLinien = kasten(12, 8, [
+    { t: "strecke", a: [1, 7], b: [6, 7], farbe: LILA, dick: 4 }, punkt([1, 7], "A", TEXT, [0, -1]), punkt([6, 7], "B", TEXT, [0, -1]), text([9.4, 7], "Strecke", LILA, 17),
+    { t: "strecke", a: [1, 4.2], b: [12.4, 4.2], farbe: GRUEN, dick: 4 }, punkt([1, 4.2], "C", TEXT, [0, -1]), punkt([6, 4.2], "D", TEXT, [0, -1]), text([9.4, 4.8], "Strahl", GRUEN, 17),
+    gerade([0, 1.4], [1, 0], "", ORANGE, { dick: 4 }), punkt([3, 1.4], "E", TEXT, [0, -1]), punkt([6, 1.4], "F", TEXT, [0, -1]), text([9.4, 2], "Gerade", ORANGE, 17)]);
+  const bildSenkrecht = kasten(12, 8, [gerade([6, 4], [2, 1], "g", LILA), gerade([6, 4], [-1, 2], "h", GRUEN), { t: "winkel", s: [6, 4], u: [2, 1], v: [-1, 2], farbe: ORANGE }, text([9.6, 2.6], "g ⊥ h", ORANGE, 22)]);
+  const bildParallel = kasten(12, 8, [gerade([0, 1], [3, 1], "g", LILA), gerade([0, 4], [3, 1], "h", GRUEN), strich([3, 2], [2.1, 4.7], ORANGE), strich([9, 4], [8.1, 6.7], ORANGE), text([6, 6.9], "g ∥ h", ORANGE, 22), text([9.6, 2.2], "überall gleich weit", ORANGE, 14)]);
+  const d41 = [4, 1], n41 = [-1, 4];
+  const bildSenkZeichnen = kasten(12, 8, [{ t: "geodreieck", s: [5, 2.75], u: n41, g: 4, um: true }, gerade([1, 1.75], d41, "g", LILA), gerade([5, 2.75], n41, "h", GRUEN), punkt([4.25, 5.75], "P", ORANGE, [-1, 0.2]), { t: "winkel", s: [5, 2.75], u: d41, v: n41, farbe: ORANGE }]);
+  const bildParZeichnen = kasten(12, 8, [{ t: "geodreieck", s: [6, 5.2], u: d41, g: 4.4, um: true }, gerade([6, 2.11], d41, "g", LILA), gerade([6, 5.2], d41, "h", GRUEN), punkt([3.6, 4.6], "P", ORANGE, [-0.2, 1])]);
+  const bildWeit = kasten(12, 9, [gerade([2, 1.5], d41, "g", LILA), gerade([2, 1.5], n41, "", GRAU, { strich: true }), gerade([0.545, 7.321], d41, "h", GRUEN), { t: "winkel", s: [2, 1.5], u: d41, v: n41, farbe: ORANGE }, { t: "winkel", s: [0.545, 7.321], u: d41, v: n41, farbe: ORANGE }, text([2.6, 4.6], "6 cm", ORANGE, 17), text([4.4, 5.9], "Hilfsgerade", GRAU, 14)]);
+  const bildKs = ks(8, 5, [punkt([0, 0], "Ursprung", ORANGE, [1, 0.6]), text([5.4, 0.6], "x-Achse: nach rechts", LILA, 15), text([2.6, 4.4], "y-Achse: nach oben", GRUEN, 15)]);
+  const bildPunkt = ks(8, 5, [{ t: "strecke", a: [0, 0], b: [5, 0], farbe: LILA, dick: 5 }, { t: "strecke", a: [5, 0], b: [5, 3], farbe: GRUEN, dick: 5 }, punkt([5, 3], "P(5|3)", ORANGE, [1, 0.5]), text([2.5, 0.5], "5 nach rechts", LILA, 15), text([6.3, 1.5], "3 nach oben", GRUEN, 15)]);
+  const bildAchsenpunkte = ks(8, 5, [punkt([4, 0], "A(4|0)", ORANGE, [0, 1]), punkt([0, 3], "B(0|3)", GRUEN, [2, 0.3]), punkt([0, 0], "", LILA)]);
+  const bildTausch = ks(8, 6, [punkt([2, 5], "A(2|5)", GRUEN, [1, 0.4]), punkt([5, 2], "(5|2)", "#d9475c", [1, 0.4]), strich([2, 5], [5, 2], GRAU)]);
+  const bildFalten = kasten(12, 8, [{ t: "poly", p: [[6, 1], [10, 4], [8, 7], [6, 5.5], [4, 7], [2, 4]], farbe: LILA }, gerade([6, 0], [0, 1], "", ORANGE, { strich: true }), text([8.6, 1], "Symmetrieachse", ORANGE, 15)]);
+  const bildAchsen = kasten(13, 8, [{ t: "poly", p: [[1, 2], [6, 2], [6, 5], [1, 5]], farbe: LILA }, strich([3.5, 1], [3.5, 6], GRUEN), strich([0.3, 3.5], [6.7, 3.5], GRUEN), text([3.5, 7], "Rechteck: 2", TEXT, 15), { t: "poly", p: [[8, 2], [11, 2], [11, 5], [8, 5]], farbe: LILA }, strich([9.5, 1], [9.5, 6], GRUEN), strich([7.2, 3.5], [11.8, 3.5], GRUEN), strich([7.3, 1.3], [11.7, 5.7], GRUEN), strich([11.7, 1.3], [7.3, 5.7], GRUEN), text([9.5, 7], "Quadrat: 4", TEXT, 15)]);
+  const bildSpiegelGeo = kasten(12, 8, [{ t: "geodreieck", s: [6, 4], u: [1, 0], g: 4 }, gerade([6, 0], [0, 1], "g", ORANGE), punkt([3, 4], "P", LILA, [0, -1]), punkt([9, 4], "P'", GRUEN, [0, -1]), text([4.6, 3.2], "3 cm", TEXT, 15), text([7.5, 3.2], "3 cm", TEXT, 15)]);
+  const bildSchraeg = ks(9, 8, [gerade([0, 1], [1, 1], "g", ORANGE), strich([1, 5], [4, 2]), strich([2, 7], [6, 3]), strich([4, 6], [5, 5])].concat(figEl([[1, 5], [4, 6], [2, 7]], ["A", "B", "C"], LILA), figEl([[4, 2], [5, 5], [6, 3]], ["A'", "B'", "C'"], GRUEN)));
+  const bildDrehung = kasten(12, 8, [{ t: "poly", p: [[2, 1], [8, 1], [10, 7], [4, 7]], farbe: LILA }, strich([2, 1], [10, 7]), strich([8, 1], [4, 7]), { t: "punkt", p: [6, 4], name: "Z", farbe: ORANGE, ring: true, weg: [1, 0] }]);
+  const bildPunktSp = ks(11, 8, [strich([1, 2], [9, 6]), strich([4, 1], [6, 7]), strich([3, 4], [7, 4]), { t: "punkt", p: [5, 4], name: "Z", farbe: ORANGE, ring: true, weg: [0.3, 1] }].concat(figEl([[1, 2], [4, 1], [3, 4]], ["A", "B", "C"], LILA), figEl([[9, 6], [6, 7], [7, 4]], ["A'", "B'", "C'"], GRUEN)));
+  const bildPunktGeo = kasten(12, 8, [{ t: "geodreieck", s: [6, 4], u: [2, 1], g: 4.4 }, strich([2, 2], [10, 6]), punkt([2, 2], "A", LILA, [-0.4, -1]), punkt([10, 6], "A'", GRUEN, [0.4, -1]), { t: "punkt", p: [6, 4], name: "Z", farbe: ORANGE, ring: true, weg: [0.4, -1] }]);
+  const bildVergleich = kasten(13, 8, figEl([[1, 2], [4, 2], [4, 5]], ["A", "B", "C"], LILA).concat([{ t: "punkt", p: [6.5, 4], name: "Z", farbe: ORANGE, ring: true, weg: [0, -1] }], figEl([[12, 6], [9, 6], [9, 3]], ["A'", "B'", "C'"], GRUEN), [text([6.5, 7.3], "halbe Drehung um Z", TEXT, 15)]));
+  // Das Haus der Vierecke
+  const zimmer = (x, y, b, h, name, form) => `<rect x="${x}" y="${y}" width="${b}" height="${h}" fill="#fff" stroke="#d9475c" stroke-width="3"/><path d="${form}" transform="translate(${x + 20} ${y + h / 2 - 18})" fill="#4b3fb0" fill-opacity=".18" stroke="#4b3fb0" stroke-width="3" stroke-linejoin="round"/><text x="${x + b / 2 + 34}" y="${y + h / 2 + 7}" text-anchor="middle" font-size="19" font-weight="700" fill="#2b2550" font-family="Sora, system-ui, sans-serif">${name}</text>`;
+  const bildHaus = `<svg viewBox="0 0 640 400" role="img" aria-hidden="true"><rect width="640" height="400" fill="#fffdf8"/><path d="M40 130 L150 20 L490 20 L600 130 Z" fill="#ffe9ec" stroke="#d9475c" stroke-width="3"/><rect x="520" y="14" width="34" height="62" fill="#fff" stroke="#d9475c" stroke-width="3"/>`
+    + `<path d="M0 0 H38 V38 H0 Z" transform="translate(200 58)" fill="#4b3fb0" fill-opacity=".18" stroke="#4b3fb0" stroke-width="3"/><text x="330" y="84" text-anchor="middle" font-size="22" font-weight="800" fill="#2b2550" font-family="Sora, system-ui, sans-serif">Quadrat</text>`
+    + zimmer(40, 130, 280, 80, "Rechteck", "M0 2 H58 V34 H0 Z") + zimmer(320, 130, 280, 80, "Raute", "M0 18 L29 0 L58 18 L29 36 Z") + zimmer(40, 210, 280, 80, "Parallelogramm", "M14 2 H62 L48 34 H0 Z") + zimmer(320, 210, 280, 80, "Drachenviereck", "M0 18 L18 0 L58 18 L18 36 Z") + zimmer(40, 290, 280, 80, "Trapez", "M12 2 H42 L60 34 H0 Z")
+    + `<path d="M344 196 L300 226 m2 -13 l-3 14 l14 -1" fill="none" stroke="#0f9c7e" stroke-width="4" stroke-linecap="round" stroke-linejoin="round"/></svg>`;
+  const pg = [[1, 1], [6, 1], [8, 4.5], [3, 4.5]];
+  const bildPgZeichnen = kasten(11, 7, [gerade([1, 1], [1, 0], "", GRAU, { strich: true, dick: 2 }), gerade([3, 4.5], [1, 0], "", GRUEN, { strich: true, dick: 2.4 }), gerade([1, 1], [2, 3.5], "", GRUEN, { strich: true, dick: 2.4 }), { t: "poly", p: pg, farbe: LILA }].concat(ecken(pg, ["A", "B", "C", "D"], LILA), [text([3.5, 0.5], "a = 5 cm", ORANGE, 15), text([8.4, 2.4], "b = 4 cm", ORANGE, 15), text([7, 5.4], "Parallele zu AB", GRUEN, 14)]));
+  const bildTrennung = kasten(13, 7, [{ t: "poly", p: [[1, 1], [6, 1], [5, 5], [2, 5]], farbe: LILA }, text([3.5, 6], "Trapez", TEXT, 15), text([3.5, 0.5], "parallel", ORANGE, 13), { t: "poly", p: [[10, 0.7], [12, 3.6], [10, 5.2], [8, 3.6]], farbe: LILA }, text([10, 6], "Drachenviereck", TEXT, 15), text([7.9, 4.8], "gleich", GRUEN, 13), text([12.1, 4.8], "gleich", GRUEN, 13)]);
+  const bildKreis = kasten(12, 8, [{ t: "kreis", m: [6, 4], r: 3.5, farbe: LILA }, { t: "strecke", a: [2.5, 4], b: [9.5, 4], farbe: GRUEN, dick: 4 }, { t: "strecke", a: [6, 4], b: [8.1, 6.8], farbe: ORANGE, dick: 4 }, punkt([6, 4], "M", TEXT, [-0.3, 1]), text([4.2, 3.4], "Durchmesser d", GRUEN, 15), text([8.3, 5.1], "Radius r", ORANGE, 15)]);
+  const bildLage = ks(9, 7, [{ t: "kreis", m: [4, 3.5], r: 3, farbe: LILA }, punkt([4, 3.5], "M", LILA), punkt([7, 3.5], "A", GRUEN, [1, 0.3]), punkt([5, 5], "B", ORANGE, [1, 0.3]), punkt([8, 6], "C", BLAU, [1, 0.3])]);
+  const bildZwei = kasten(12, 7, [{ t: "kreis", m: [4, 3.5], r: 3, farbe: LILA }, { t: "kreis", m: [8, 3.5], r: 2, farbe: GRUEN }, punkt([4, 3.5], "P", LILA), punkt([8, 3.5], "Q", GRUEN), punkt([6.625, 4.95], "", ORANGE), punkt([6.625, 2.05], "", ORANGE), text([6.6, 6.4], "2 Schnittpunkte", ORANGE, 15)]);
 
   F.push({
-    id: "mathe",
+    id: "figuren",
     name: "Mathematik",
     kurz: "Mathe",
-    icon: "➗",
-    arbeit: { titel: "Mathe-Arbeit: Schriftlich dividieren", datum: null },
+    icon: "📐",
+    camp: true,
+    arbeit: { titel: "Mathe-Arbeit: Figuren", datum: "2026-12-18" },
+    packliste: ["spitzer Bleistift und Spitzer", "Geodreieck", "Zirkel (Mine fest und spitz)", "Radiergummi", "Füller"],
+    tipps: ["Mehr als 1 mm daneben zählt beim Zeichnen als Fehler. Also vorher spitzen und langsam anlegen.", "Erst alle Aufgaben lesen, dann mit der anfangen, die du sicher kannst.", "Vor jedem Koordinatensystem die größten Zahlen suchen, damit alles passt.", "Alles beschriften: Punkte, Geraden, Spiegelpunkte mit Strich (A')."],
     themen: [
       {
-        id: "verstehen",
-        name: "Teilen verstehen",
-        icon: "🍪",
-        warum: { frage: "{hund} bekommt 84 Leckerli für 4 Wochen. Wie viele sind das pro Woche?", text: "Abzählen dauert ewig. Mit Teilen geht es in Sekunden: 84 : 4 = 21. Teilen brauchst du ständig, beim Taschengeld, bei Pizza für alle oder bei der Frage, wie viele Busse eine Klasse braucht." },
-        fakten: [
-          "Das Zeichen : fürs Teilen hat Gottfried Wilhelm Leibniz bekannt gemacht. 1684 hat er es zum ersten Mal in einer Veröffentlichung benutzt.",
-          "Das Zeichen ÷ stammt von Johann Heinrich Rahn aus dem Kanton Zürich. Es stand 1659 in seinem Buch «Teutsche Algebra».",
-          "In der Schule schreibt man in Deutschland meist den Doppelpunkt. Auf Taschenrechnern steht dagegen fast immer ÷.",
-          "«Quotient» kommt vom lateinischen Wort «quotiens». Das heißt «wie oft», genau das fragst du beim Teilen.",
+        id: "geraden", name: "Parallel und senkrecht", icon: "🛤️", buch: "Seite 46 bis 49",
+        warum: { frage: "Warum fällt ein Zug nicht von den Schienen?", text: "Weil die Schienen überall den gleichen Abstand haben. Sie sind parallel. Und die Schwellen liegen senkrecht dazu. Wer Häuser, Möbel oder Pläne zeichnet, braucht beides ständig." },
+        fakten: ["Durch zwei Punkte geht genau eine Gerade.", "Die Schienen der meisten Bahnstrecken in Deutschland sind 1435 Millimeter voneinander entfernt.", "«Orthogonal» ist nur ein anderes Wort für senkrecht. Es kommt aus dem Griechischen."],
+        kann: [
+          { id: "k11", text: "Strecke, Strahl und Gerade unterscheiden" },
+          { id: "k12", text: "Senkrechte und parallele Geraden zeichnen" },
+          { id: "k13", text: "Prüfen, ob Geraden senkrecht oder parallel sind" },
+          { id: "k14", text: "Parallelen mit mehr als 4 cm Abstand zeichnen" },
         ],
+        pruefung: [{ k: "f-linie", m: "linie-zaehlen", p: 2, a: true }, { k: "f-lage", m: "lage-wahl", p: 2 }, { k: "f-lot-profi", m: "gerade-setzen", p: 2, a: true }, { k: "f-papier-schnitt", m: "papier", p: 3 }, { k: "f-papier-weit", m: "papier", p: 3, a: true }],
         erklaerung: [
-          { titel: "Teilen heißt: gerecht verteilen", bild: svg(230, napfBild()), text: ["Du hast 12 Leckerli und 3 Näpfe. In jeden Napf sollen gleich viele. Das sind 4.", "In Mathe schreibst du: 12 : 3 = 4. Du sprichst: «12 geteilt durch 3 ist 4.»"] },
-          { titel: "Oder: aufteilen in Päckchen", bild: svg(230, tuetenBild(12, 4)), text: ["Du packst immer 4 Leckerli in eine Tüte. Wie viele Tüten werden es? 3.", "Auch das ist Teilen: 12 : 4 = 3. Du fragst: Wie oft passt die 4 in die 12?"] },
-          { titel: "Die Namen der Zahlen", bild: svg(200, namenBild()), text: ["Die Zahl, die geteilt wird, heißt Dividend. Die Zahl, durch die du teilst, heißt Divisor. Das Ergebnis heißt Quotient.", "Merkhilfe: Divi-DEND steht am Anfang, der Divi-SOR sorgt fürs Teilen."] },
-          { titel: "Teilen ist Malnehmen rückwärts", text: ["Wenn du 7 · 8 = 56 weißt, kennst du auch 56 : 8 = 7 und 56 : 7 = 8.", "Deshalb ist das Einmaleins dein wichtigstes Werkzeug. Jede schriftliche Division besteht aus lauter kleinen Einmaleins-Aufgaben."] },
-          { titel: "Der Nullen-Trick", text: ["4 200 : 6? Lass die Nullen erst weg: 42 : 6 = 7. Dann hängst du die zwei Nullen wieder an: 700.", "Bei 2 400 : 30 darfst du bei beiden Zahlen eine Null streichen: 240 : 3 = 80."] },
-          { titel: "Check", check: { frage: "Bei 84 : 4 = 21: Wie heißt die 21?", antwort: "Quotient", falsch: ["Dividend", "Divisor"], erklaerung: "Das Ergebnis heißt Quotient. 84 ist der Dividend, 4 der Divisor." } },
+          { titel: "Strecke, Strahl, Gerade", bild: bildLinien, text: ["Schau auf die Enden. Eine Strecke hört auf beiden Seiten auf, deshalb kannst du sie messen.", "Ein Strahl hat nur einen Anfang. Eine Gerade hat weder Anfang noch Ende."] },
+          { titel: "Senkrecht zueinander", bild: bildSenkrecht, text: ["g und h bilden einen rechten Winkel. Man schreibt g ⊥ h. Ein anderes Wort dafür ist orthogonal.", "Achtung: Senkrecht heißt nicht «von oben nach unten». Die Geraden dürfen auch schräg im Heft liegen."] },
+          { titel: "Parallel zueinander", bild: bildParallel, text: ["g und h haben überall den gleichen Abstand und keinen Schnittpunkt. Man schreibt g ∥ h.", "Den Abstand misst man immer im rechten Winkel."] },
+          { titel: "Eine Senkrechte zeichnen", bild: bildSenkZeichnen, text: ["1. Leg die Mittellinie des Geodreiecks genau auf g.", "2. Schieb das Geodreieck an g entlang, bis die lange Kante durch P geht.", "3. Zeichne h an der langen Kante."] },
+          { titel: "Eine Parallele zeichnen", bild: bildParZeichnen, text: ["1. Auf dem Geodreieck sind dünne Hilfslinien, die parallel zur langen Kante laufen. Leg eine davon auf g.", "2. Schieb, bis die lange Kante durch P geht. Dabei bleibt g parallel zu den Hilfslinien.", "3. Zeichne h an der langen Kante."] },
+          { titel: "Der Trick für mehr als 4 cm", bild: bildWeit, text: ["Die Hilfslinien reichen nur bis 4 cm. Für 6 cm brauchst du eine Hilfsgerade.", "1. Zeichne eine Hilfsgerade senkrecht zu g. 2. Miss auf ihr 6 cm ab und mach einen Punkt. 3. Zeichne dort h, senkrecht zur Hilfsgeraden. Fertig: g ∥ h."] },
+          { titel: "Check", check: { frage: "Du brauchst eine Parallele zu g mit 7 cm Abstand. Was zeichnest du zuerst?", antwort: "eine Hilfsgerade senkrecht zu g", falsch: ["die Parallele h nach Augenmaß", "einen Kreis um g"], erklaerung: "Auf der Hilfsgeraden misst du 7 cm ab. Dort zeichnest du h, wieder senkrecht zur Hilfsgeraden." } },
         ],
         karten: [
-          { typ: "begriff", id: "m-dividend", begriff: "der Dividend", bedeutung: "Die Zahl, die geteilt wird. Bei 84 : 4 = 21 ist es die 84.", merk: "Divi-DEND steht am Anfang." },
-          { typ: "begriff", id: "m-divisor", begriff: "der Divisor", bedeutung: "Die Zahl, durch die geteilt wird. Bei 84 : 4 = 21 ist es die 4.", merk: "Der Divi-SOR sorgt fürs Teilen." },
-          { typ: "begriff", id: "m-quotient", begriff: "der Quotient", bedeutung: "Das Ergebnis beim Teilen. Bei 84 : 4 = 21 ist es die 21.", merk: "Quotient kommt von «quotiens», lateinisch für «wie oft»." },
-          { typ: "kopf", id: "m-kopf-1x1", titel: "Einmaleins rückwärts", form: "einmaleins" },
-          { typ: "luecke", id: "m-namen-luecke", titel: "Setze die Namen ein.", text: "Bei 84 : 4 = 21 ist 84 der {Dividend}, 4 der {Divisor} und 21 der {Quotient}.", extra: ["Rest", "Faktor"] },
-          { typ: "wahr", id: "m-umkehr-wahr", satz: "Teilen ist die Umkehrung vom Malnehmen.", wahr: true, erklaerung: "Stimmt: Aus 7 · 8 = 56 folgt 56 : 8 = 7." },
-          { typ: "kopf", id: "m-kopf-nullen", titel: "Nullen-Trick", form: "nullen" },
-          { typ: "wahr", id: "m-null-teilen", satz: "Durch 0 kann man teilen, dann kommt 0 heraus.", wahr: false, korrektur: "Durch 0 kann man nicht teilen. Wie oft passt 0 in 5? Egal wie oft du 0 nimmst, du kommst nie auf 5." },
-          { typ: "umkehr", id: "m-umkehr", titel: "Welche Zahl fehlt?", stellen: [2, 2], divisor: [2, 9] },
-          { typ: "kopf", id: "m-kopf-zehner", titel: "Durch Zehnerzahlen", form: "zehner" },
-          { typ: "auftrag", id: "m-knete-kekse", art: "basteln", titel: "Knete-Kekse verteilen", text: "Forme aus Ofenknete 24 kleine Kekse. Verteile sie gerecht auf 2, 3, 4 und 6 Teller und schreib jedes Mal die Rechnung auf, zum Beispiel 24 : 3 = 8. Probier dann 5 Teller: Was passiert?" },
-          { typ: "auftrag", id: "m-leckerli-packung", art: "forschen", titel: "Wie lange reicht die Packung?", text: "Zähle mit einem Erwachsenen, wie viele Leckerli in einer Packung sind. Überlegt, wie viele {hund} am Tag bekommt. Wie viele Tage reicht die Packung? Schreib die Rechnung auf." },
+          { typ: "linie", id: "f-linie", kann: "k11", titel: "Strecke, Strahl oder Gerade?", zaehlen: true },
+          { typ: "lot", id: "f-senkrecht", kann: "k12", titel: "Senkrechte zeichnen", lage: "senkrecht" },
+          { typ: "lage", id: "f-lage", kann: "k13", titel: "Senkrecht, parallel oder weder noch?", richtungen: "schraeg" },
+          { typ: "lot", id: "f-parallel", kann: "k12", titel: "Parallele zeichnen", lage: "parallel" },
+          { typ: "reihe", id: "f-weit-reihe", kann: "k14", titel: "Parallele mit 6 cm Abstand: Bring die Schritte in die richtige Reihenfolge.", schritte: ["Hilfsgerade senkrecht zu g zeichnen", "auf der Hilfsgeraden 6 cm abmessen", "h senkrecht zur Hilfsgeraden zeichnen", "an zwei Stellen nachmessen"] },
+          { typ: "papier", id: "f-papier-weit", kann: "k14", titel: "Auf Papier: Parallele mit viel Abstand", form: "weit" },
+          { typ: "begriff", id: "f-strecke", kann: "k11", begriff: "die Strecke", bedeutung: "Gerade Linie mit zwei Endpunkten. Man kann sie messen." },
+          { typ: "begriff", id: "f-strahl", kann: "k11", begriff: "der Strahl", bedeutung: "Gerade Linie mit einem Anfangspunkt, aber ohne Ende.", auch: ["Halbgerade", "die Halbgerade"], merk: "Wie das Licht einer Taschenlampe." },
+          { typ: "begriff", id: "f-gerade", kann: "k11", begriff: "die Gerade", bedeutung: "Gerade Linie ohne Anfang und ohne Ende." },
+          { typ: "begriff", id: "f-orthogonal", kann: "k13", begriff: "orthogonal", bedeutung: "Anderes Wort für senkrecht: Die Geraden bilden einen rechten Winkel.", auch: ["senkrecht"] },
+          { typ: "begriff", id: "f-abstand", kann: "k13", begriff: "der Abstand", bedeutung: "Länge des kürzesten Wegs. Man misst ihn immer im rechten Winkel." },
+          { typ: "welche", id: "f-welche", kann: "k13", titel: "Finde die passende Gerade", frage: "gemischt" },
+          { typ: "lot", id: "f-lot-profi", kann: "k12", titel: "Profi: schräg liegende Geraden", lage: "gemischt", schraeg: true },
+          { typ: "frage", id: "f-zeichen", kann: "k13", frage: "Was bedeutet g ∥ k?", antwort: "g und k sind parallel", falsch: ["g und k sind senkrecht zueinander", "g und k sind gleich lang", "g und k schneiden sich"], erklaerung: "Das Zeichen ∥ besteht selbst aus zwei parallelen Strichen." },
+          { typ: "abstand", id: "f-abstand-parallel", kann: "k13", titel: "Abstand von Parallelen", art: "parallel" },
+          { typ: "papier", id: "f-papier-schnitt", kann: "k12", titel: "Auf Papier: Senkrechte und Parallele durch P", form: "schnitt" },
+          { typ: "folge", id: "f-folge", kann: "k13", titel: "Knobeln mit ⊥ und ∥" },
+          { typ: "wahr", id: "f-kein-schnitt", kann: "k13", satz: "Zwei Geraden, die sich auf dem Blatt nicht schneiden, sind immer parallel.", wahr: false, korrektur: "Vielleicht schneiden sie sich erst außerhalb des Blatts. Parallel sind sie nur, wenn der Abstand überall gleich ist." },
+          { typ: "papier", id: "f-papier-linien", kann: "k11", titel: "Auf Papier: Strecke, Strahl, Gerade", form: "linien" },
+          { typ: "auftrag", id: "f-a-faltwinkel", art: "basteln", titel: "Faltwinkel", text: "Falte ein Blatt Papier einmal irgendwie. Falte es noch einmal so, dass die Faltkante genau auf sich selbst liegt. Die Ecke ist ein rechter Winkel. Prüf damit fünf Ecken in deinem Zimmer." },
+          { typ: "auftrag", id: "f-a-gassi", art: "bewegen", titel: "Parallel-Gassi", text: "Geh mit {hund3} und einem Erwachsenen eine Weile genau parallel zum Gehwegrand, immer mit gleichem Abstand. Wie lange schafft {hund} das?" },
         ],
       },
       {
-        id: "combo",
-        name: "Die 4-Move-Combo",
-        icon: "🎮",
-        warum: { frage: "Wie teilst du 852 Leckerli gerecht auf 4 Hunde auf?", text: "So große Zahlen schaffst du nicht mehr im Kopf. Beim schriftlichen Dividieren zerlegst du die Aufgabe in kleine Schritte, die du mit dem Einmaleins lösen kannst. Es sind immer dieselben vier Moves, Stelle für Stelle." },
-        fakten: [
-          "Beim schriftlichen Addieren und Subtrahieren fängst du rechts an. Beim Dividieren fängst du links an, bei der größten Stelle.",
-          "Bei einer vierstelligen Zahl geteilt durch eine einstellige machst du die Combo höchstens viermal hintereinander.",
-          "Das schriftliche Teilen klappt mit jeder noch so großen Zahl. Du brauchst dafür nur das Einmaleins.",
+        id: "koordinaten", name: "Koordinatensystem", icon: "🗺️", buch: "Seite 50 bis 52",
+        warum: { frage: "{hund} hat einen Knochen im Garten vergraben. Wie sagst du genau, wo er liegt?", text: "Mit zwei Zahlen: so viele Schritte nach rechts, so viele nach oben. Genau so funktioniert ein Koordinatensystem. Auch Navis, Spiele und Landkarten arbeiten damit." },
+        fakten: ["Das O am Nullpunkt kommt vom lateinischen Wort «origo». Das heißt Ursprung.", "Das übliche Koordinatensystem heißt auch «kartesisch», nach dem französischen Gelehrten René Descartes.", "Beim Schach hat jedes Feld einen Buchstaben und eine Zahl. Das ist auch eine Art Koordinatensystem."],
+        kann: [
+          { id: "k21", text: "Ein passendes Koordinatensystem zeichnen" },
+          { id: "k22", text: "Punkte eintragen und ablesen" },
         ],
+        pruefung: [{ k: "f-achsenlaenge", m: "achsenlaenge", p: 1 }, { k: "f-punkt", m: "punkt-lesen", p: 2, a: true }, { k: "f-vier-punkte", m: "punkte-setzen", p: 4, a: true }, { k: "f-auf-y", m: "frage-wahl", p: 1 }, { k: "f-papier-diagonalen", m: "papier", p: 3, a: true }],
         erklaerung: [
-          { titel: "Warum das funktioniert", bild: svg(340, verteilBild({ h: 4, z: 5, e: 6 }, { h: 0, z: 0, e: 0 })), text: ["Ihr seid zu dritt und habt 456 € gewonnen: 4 Hunderter, 5 Zehner und 6 Einer. Wie teilt ihr gerecht?", "Der Trick: Du fängst mit den größten Scheinen an."] },
-          { titel: "1. Die Hunderter", bild: svg(340, verteilBild({ h: 1, z: 5, e: 6 }, { h: 1, z: 0, e: 0 }, "4 : 3 = 1, Rest 1")), text: ["4 Hunderter für 3 Kinder: Jedes bekommt 1 Hunderter. 1 Hunderter bleibt übrig."] },
-          { titel: "2. Wechseln", bild: svg(340, verteilBild({ h: 0, z: 15, e: 6 }, { h: 1, z: 0, e: 0 }, "1 Hunderter = 10 Zehner")), text: ["Den übrigen Hunderter wechselst du in 10 Zehner. Mit den 5 Zehnern sind es jetzt 15 Zehner.", "Genau das ist später das Runterholen: Der Rest rutscht zur nächsten Stelle."] },
-          { titel: "3. Die Zehner", bild: svg(340, verteilBild({ h: 0, z: 0, e: 6 }, { h: 1, z: 5, e: 0 }, "15 : 3 = 5")), text: ["15 Zehner für 3 Kinder: Jedes bekommt 5 Zehner. Nichts bleibt übrig."] },
-          { titel: "4. Die Einer", bild: svg(340, verteilBild({ h: 0, z: 0, e: 0 }, { h: 1, z: 5, e: 2 }, "6 : 3 = 2")), text: ["6 Einer für 3 Kinder: Jedes bekommt 2.", "Jedes Kind hat jetzt 1 Hunderter, 5 Zehner und 2 Einer, also 152 €."] },
-          { titel: "So sieht das im Heft aus", rechnung: { a: 456, b: 3, bis: "alles" }, text: ["Jede Zeile im Heft ist ein Schritt beim Verteilen. 4 : 3 = 1, Rest 1. Dann die 5 runterholen: 15 Zehner. 15 : 3 = 5. Dann die 6 runterholen: 6 : 3 = 2.", "Ergebnis: 456 : 3 = 152."] },
-          { titel: "Die 4-Move-Combo", text: ["1. Teilen: Wie oft passt der Divisor hinein? Die Ziffer kommt ins Ergebnis.", "2. Mal: Ziffer mal Divisor. Das Produkt schreibst du darunter.", "3. Minus: Abziehen. Was übrig bleibt, muss kleiner als der Divisor sein.", "4. Runter: Die nächste Ziffer herunterholen. Dann geht die Combo von vorn los, bis keine Ziffer mehr übrig ist.", "Merkspruch: «Tiger malen mit Rot» (Teilen, Mal, Minus, Runter)."] },
-          { titel: "Los geht's: 852 : 4", rechnung: { a: 852, b: 4, bis: 1 }, text: ["Womit fängst du an? Die 4 passt in die 8. Also fängst du mit der 8 an.", "Teilen: Wie oft passt 4 in 8? 2-mal. Die 2 kommt ins Ergebnis."] },
-          { titel: "Mal, Minus, Runter", rechnung: { a: 852, b: 4, bis: 5 }, text: ["Mal: 2 · 4 = 8. Minus: 8 − 8 = 0. Runter: Die 5 kommt herunter, jetzt steht da 5.", "Und wieder von vorn: Wie oft passt 4 in 5?"] },
-          { titel: "Fertig", rechnung: { a: 852, b: 4, bis: "alles" }, text: ["4 passt 1-mal in 5, Rest 1. Die 2 runter: 12. 4 passt 3-mal in 12, Rest 0.", "852 : 4 = 213. Keine Ziffer mehr übrig, also fertig."] },
-          { titel: "Wenn der Anfang zu klein ist", rechnung: { a: 156, b: 4, bis: 1 }, text: ["Bei 156 : 4 passt die 4 nicht in die 1. Dann nimmst du die nächste Ziffer dazu: 15.", "Das Ergebnis hat dann eine Stelle weniger: 156 : 4 = 39."] },
-          { titel: "Check", check: { frage: "Welcher Move kommt nach «Mal»?", antwort: "Minus", falsch: ["Runterholen", "Teilen"], erklaerung: "Die Reihenfolge ist Teilen, Mal, Minus, Runter. Tiger malen mit Rot." } },
+          { titel: "Zwei Achsen", bild: bildKs, text: ["Die x-Achse läuft nach rechts, die y-Achse nach oben. Sie stehen senkrecht aufeinander und treffen sich im Ursprung, dem Punkt (0|0).", "Der Abstand zwischen den Zahlen ist immer gleich, meistens 1 cm, also 2 Kästchen."] },
+          { titel: "Einen Punkt finden", bild: bildPunkt, text: ["P(5|3) heißt: vom Ursprung 5 nach rechts, dann 3 nach oben. Die erste Zahl ist die x-Koordinate, die zweite die y-Koordinate.", "Eselsbrücke: Erst gehst du ins Haus hinein (nach rechts), dann die Treppe hoch (nach oben)."] },
+          { titel: "Die häufigste Falle", bild: bildTausch, text: ["(2|5) und (5|2) sind zwei verschiedene Punkte. Wer x und y vertauscht, landet ganz woanders.", "Prüf jeden Punkt einmal nach: Erste Zahl nach rechts, zweite nach oben."] },
+          { titel: "Punkte auf den Achsen", bild: bildAchsenpunkte, text: ["Ist y = 0, gehst du gar nicht nach oben: Der Punkt liegt auf der x-Achse.", "Ist x = 0, gehst du gar nicht nach rechts: Der Punkt liegt auf der y-Achse."] },
+          { titel: "Das passende Koordinatensystem", text: ["Bevor du zeichnest: Such unter allen Punkten die größte x-Zahl und die größte y-Zahl. So lang müssen die Achsen mindestens sein.", "Beispiel: A(1|2), B(8|3), C(4|6). Die x-Achse geht mindestens bis 8, die y-Achse mindestens bis 6. Nimm eins mehr, dann ist Platz.", "Nicht vergessen: Pfeilspitzen, x und y an die Achsen, Zahlen gleichmäßig."] },
+          { titel: "Check", check: { frage: "Wo liegt der Punkt (0|4)?", antwort: "auf der y-Achse", falsch: ["auf der x-Achse", "im Ursprung"], erklaerung: "x ist 0, also gehst du nicht nach rechts. Du gehst nur 4 nach oben und bleibst auf der y-Achse." } },
         ],
         karten: [
-          { typ: "reihe", id: "m-moves", titel: "Bring die vier Moves in die richtige Reihenfolge.", schritte: ["Teilen", "Malnehmen", "Abziehen", "Runterholen"], merk: "Tiger malen mit Rot: Teilen, Mal, Minus, Runter." },
-          { typ: "teilen", id: "m-d3", titel: "Dreistellig durch einstellig", stellen: 3, divisor: [2, 9], rest: false, null: false, anfang: "gross" },
-          { typ: "wahr", id: "m-links", satz: "Beim schriftlichen Dividieren fängt man rechts an, wie beim Addieren.", wahr: false, korrektur: "Beim Dividieren fängst du links an, bei der größten Stelle. Beim Addieren und Subtrahieren fängst du rechts an." },
-          { typ: "teilen", id: "m-d4", titel: "Vierstellig durch einstellig", stellen: 4, divisor: [2, 9], rest: false, null: false, anfang: "gross" },
-          { typ: "frage", id: "m-anfang", frage: "Womit fängst du bei 156 : 4 an?", antwort: "mit 15", falsch: ["mit 1", "mit 156", "mit 56"], erklaerung: "Die 4 passt nicht in die 1. Also nimmst du die nächste Ziffer dazu: 15." },
-          { typ: "teilen", id: "m-klein", titel: "Anfang zu klein", stellen: [3, 4], divisor: [3, 9], rest: false, null: false, anfang: "klein" },
-          { typ: "wahr", id: "m-kleiner", satz: "Nach dem Minus muss die Zahl kleiner sein als der Divisor.", wahr: true, erklaerung: "Stimmt. Sonst hätte der Divisor noch einmal hineingepasst, und deine Ziffer war zu klein." },
-          { typ: "frage", id: "m-nach-runter", frage: "Was machst du nach dem Runterholen?", antwort: "Wieder teilen", falsch: ["Abziehen", "Malnehmen", "Aufhören"], erklaerung: "Nach dem Runterholen beginnt die Combo von vorn: Teilen, Mal, Minus, Runter." },
-          { typ: "auftrag", id: "m-combo-tanz", art: "bewegen", titel: "Combo-Tanz", text: "Erfinde zu jedem Move eine Bewegung, zum Beispiel Teilen: Arme auseinander. Mal: Arme kreuzen. Minus: in die Hocke. Runter: auf den Boden tippen. Rechne 852 : 4 und mach bei jedem Schritt die Bewegung." },
-          { typ: "auftrag", id: "m-geld-spiel", art: "basteln", titel: "Geld-Wechsel-Spiel", text: "Bastle aus Papier 4 Hunderter, 10 Zehner und 10 Ein-Euro-Münzen. Teile 456 € auf 3 Kuscheltiere auf, genau wie in der Erklärung. An welcher Stelle musst du wechseln?" },
+          { typ: "punkt", id: "f-punkt", kann: "k22", titel: "Punkte ablesen und eintragen" },
+          { typ: "punkte", id: "f-vier-punkte", kann: "k22", titel: "Vier Punkte, eine Figur" },
+          { typ: "achsenlaenge", id: "f-achsenlaenge", kann: "k21", titel: "Wie groß muss es sein?" },
+          { typ: "frage", id: "f-auf-y", kann: "k22", frage: "Welcher Punkt liegt auf der y-Achse?", antwort: "(0|6)", falsch: ["(6|0)", "(6|6)", "(1|6)"], erklaerung: "Auf der y-Achse ist die x-Koordinate immer 0." },
+          { typ: "frage", id: "f-ks-fehler", kann: "k21", frage: "Ben hat die Achsen so beschriftet: 1, 2, 4, 5, 6. Was ist falsch?", antwort: "Er hat die 3 vergessen, die Abstände stimmen nicht mehr", falsch: ["Er darf keine geraden Zahlen nehmen", "Die Achsen müssen bei 1 anfangen", "Nichts, das ist richtig"], erklaerung: "Die Einteilung muss gleichmäßig sein und darf keine Zahl auslassen. Sonst landen alle Punkte falsch." },
+          { typ: "papier", id: "f-papier-diagonalen", kann: "k21", titel: "Auf Papier: Wo schneiden sich die Diagonalen?", form: "diagonalen" },
+          { typ: "begriff", id: "f-ursprung", kann: "k21", begriff: "der Ursprung", bedeutung: "Der Punkt (0|0), an dem sich die beiden Achsen treffen.", auch: ["Koordinatenursprung", "der Koordinatenursprung"] },
+          { typ: "begriff", id: "f-xachse", kann: "k21", begriff: "die x-Achse", bedeutung: "Die waagerechte Achse. Sie läuft nach rechts." },
+          { typ: "begriff", id: "f-yachse", kann: "k21", begriff: "die y-Achse", bedeutung: "Die Achse, die nach oben läuft." },
+          { typ: "luecke", id: "f-ks-luecke", kann: "k22", titel: "Setze die Wörter ein.", text: "Bei P(7|2) ist 7 die {x-Koordinate} und 2 die {y-Koordinate}. Du gehst 7 nach {rechts} und 2 nach {oben}.", extra: ["links", "unten"] },
+          { typ: "wahr", id: "f-y-null", kann: "k22", satz: "Alle Punkte mit der y-Koordinate 0 liegen auf der x-Achse.", wahr: true, erklaerung: "Stimmt. Wer nicht nach oben geht, bleibt auf der x-Achse." },
+          { typ: "wahr", id: "f-gleiche-zahlen", kann: "k22", satz: "Die Punkte (3|4) und (4|3) sind derselbe Punkt.", wahr: false, korrektur: "Die Reihenfolge zählt: (3|4) ist 3 nach rechts und 4 nach oben, (4|3) ist 4 nach rechts und 3 nach oben." },
+          { typ: "papier", id: "f-papier-figur", kann: "k21", titel: "Auf Papier: Welche Figur entsteht?", form: "figur" },
+          { typ: "auftrag", id: "f-a-schatzkarte", art: "basteln", titel: "Garten-Schatzkarte", text: "Zeichne ein Koordinatensystem von deinem Zimmer oder Garten. Versteck ein Leckerli und schreib nur die Koordinaten auf. Wer findet den Platz zuerst, deine Familie oder {hund}?" },
         ],
       },
       {
-        id: "nullfalle",
-        name: "Die Null-Falle",
-        icon: "🕳️",
-        warum: { frage: "73 oder 703: Ist das nicht fast dasselbe?", text: "Nein! 703 ist fast zehnmal so viel wie 73. Eine vergessene 0 ist einer der häufigsten Fehler in Mathearbeiten. Mit einem Überschlag erkennst du ihn in fünf Sekunden." },
-        fakten: [
-          "Eine vergessene 0 macht das Ergebnis ungefähr zehnmal kleiner: 73 statt 703.",
-          "Die Ziffer 0 kam über Indien und die arabische Welt nach Europa. Die römischen Zahlen kennen keine 0.",
-          "Jede Ziffer, die du herunterholst, bringt eine Ziffer ins Ergebnis. Daran erkennst du, wie lang das Ergebnis sein muss.",
+        id: "achsen", name: "Achsensymmetrie", icon: "🦋", buch: "Seite 53 bis 56",
+        warum: { frage: "Warum sieht ein Schmetterling so ordentlich aus?", text: "Weil seine linke und rechte Hälfte zueinander passen wie Bild und Spiegelbild. Faltest du ihn in der Mitte, liegen beide Flügel aufeinander. Das steckt auch in Logos, Gesichtern und Gebäuden." },
+        fakten: ["Eine Schneeflocke mit sechs gleichen Armen hat 6 Symmetrieachsen.", "Ein Kreis hat unendlich viele Symmetrieachsen. Jede Gerade durch den Mittelpunkt ist eine.", "Gesichter sind nie ganz genau achsensymmetrisch. Schau mal in den Spiegel."],
+        kann: [
+          { id: "k31", text: "Symmetrieachsen finden und einzeichnen" },
+          { id: "k32", text: "Figuren an einer Geraden spiegeln" },
         ],
+        pruefung: [{ k: "f-achsen", m: "achsen-zaehlen", p: 2 }, { k: "f-achsen", m: "achse-setzen", p: 2, a: true }, { k: "f-spiegel-gerade", m: "spiegel-figur", p: 3, a: true }, { k: "f-spiegel-schraeg", m: "spiegel-figur", p: 3 }, { k: "f-papier-achse", m: "papier", p: 3, a: true }],
         erklaerung: [
-          { titel: "Wenn der Divisor nicht passt", rechnung: { a: 4218, b: 6, bis: 5 }, text: ["4 218 : 6. Am Anfang: 42 : 6 = 7, Rest 0. Dann holst du die 1 herunter.", "Wie oft passt 6 in 1? Gar nicht, also 0-mal. Diese 0 musst du ins Ergebnis schreiben!"] },
-          { titel: "Mit der 0 geht es weiter", rechnung: { a: 4218, b: 6, bis: "alles" }, text: ["0 · 6 = 0, und 1 − 0 = 1. Dann die 8 herunter: 18. 18 : 6 = 3.", "Ergebnis: 703, nicht 73."] },
-          { titel: "Der Überschlag-Check", bild: svg(220, ueberschlagBild()), text: ["Runde den Dividenden so, dass du im Kopf teilen kannst: 4 218 ist ungefähr 4 200. Und 4 200 : 6 = 700.", "703 passt zu 700. 73 ist viel zu klein, da fehlt eine 0."] },
-          { titel: "Die Zähl-Regel", rechnung: { a: 4218, b: 6, bis: 1 }, text: ["Du fängst mit 42 an. Danach stehen noch 2 Ziffern im Dividenden: die 1 und die 8.", "Jede heruntergeholte Ziffer bringt eine Ziffer ins Ergebnis. Also hat das Ergebnis 1 + 2 = 3 Ziffern."] },
-          { titel: "Check", check: { frage: "Was ist 4 218 : 6?", antwort: "703", falsch: ["73", "7003"], erklaerung: "Überschlag: 4 200 : 6 = 700. Nur 703 passt dazu." } },
+          { titel: "Der Falt-Test", bild: bildFalten, text: ["Eine Figur ist achsensymmetrisch, wenn du sie so falten kannst, dass beide Hälften genau aufeinanderliegen.", "Die Faltlinie heißt Symmetrieachse."] },
+          { titel: "Alle Achsen finden", bild: bildAchsen, text: ["Ein Rechteck hat 2 Achsen, ein Quadrat 4. Probier immer: senkrecht, waagerecht und schräg.", "Die Falle: Beim Rechteck sind die Diagonalen keine Symmetrieachsen. Falte ein Blatt Papier an der Diagonale, dann siehst du es."] },
+          { titel: "Spiegeln mit dem Geodreieck", bild: bildSpiegelGeo, text: ["1. Leg die Mittellinie auf die Achse g und die lange Kante an den Punkt P.", "2. Lies den Abstand ab, hier 3 cm.", "3. Mach auf der anderen Seite bei 3 cm einen Punkt. Das ist P'.", "Das machst du mit jeder Ecke. Dann verbindest du die neuen Punkte."] },
+          { titel: "Schräge Achse", bild: bildSchraeg, text: ["Auch hier steht die Verbindung von Punkt und Spiegelpunkt senkrecht auf g.", "Läuft g genau durch die Kästchen-Ecken, gehst du quer über die Kästchen: so viele bis g, genauso viele dahinter."] },
+          { titel: "Zwei Regeln zum Merken", text: ["1. Die Verbindung von P und P' steht senkrecht auf der Achse.", "2. P und P' sind gleich weit von der Achse entfernt.", "Ein Punkt, der genau auf der Achse liegt, bleibt beim Spiegeln, wo er ist."] },
+          { titel: "Check", check: { frage: "P ist 4 cm von der Achse entfernt. Wie weit ist P' von P entfernt?", antwort: "8 cm", falsch: ["4 cm", "2 cm"], erklaerung: "4 cm bis zur Achse und noch einmal 4 cm dahinter: zusammen 8 cm." } },
         ],
         karten: [
-          { typ: "wahr", id: "m-null-rein", satz: "Wenn der Divisor nach dem Runterholen nicht hineinpasst, schreibst du eine 0 ins Ergebnis.", wahr: true, erklaerung: "Stimmt. Er passt 0-mal hinein, also kommt die 0 ins Ergebnis. Dann holst du die nächste Ziffer herunter." },
-          { typ: "teilen", id: "m-null3", titel: "Null im Ergebnis (dreistellig)", stellen: 3, divisor: [2, 9], rest: false, null: true },
-          { typ: "ueberschlag", id: "m-ueberschlag", titel: "Überschlag", stellen: [3, 4], divisor: [2, 9] },
-          { typ: "begriff", id: "m-ueberschlag-begriff", begriff: "der Überschlag", bedeutung: "Eine schnelle Rechnung mit gerundeten Zahlen. Sie zeigt, wie groß das Ergebnis ungefähr sein muss.", auch: ["Überschlagsrechnung"] },
-          { typ: "teilen", id: "m-null4", titel: "Null im Ergebnis (vierstellig)", stellen: 4, divisor: [2, 9], rest: false, null: true },
-          { typ: "detektiv", id: "m-det-null", titel: "Detektiv: die vergessene Null", stellen: [3, 4], divisor: [2, 9], fehler: ["null"] },
-          { typ: "wahr", id: "m-null-weg", satz: "Eine 0 im Ergebnis kann man weglassen, sie ist ja nichts wert.", wahr: false, korrektur: "Ohne die 0 rutschen die anderen Ziffern an die falsche Stelle: 73 statt 703 ist fast zehnmal zu wenig." },
-          { typ: "frage", id: "m-stellen", frage: "Bei 4 218 : 6 fängst du mit 42 an. Danach stehen noch zwei Ziffern im Dividenden. Wie viele Ziffern hat das Ergebnis?", antwort: "3", falsch: ["2", "4"], erklaerung: "Die 42 bringt eine Ziffer, jede heruntergeholte Ziffer noch eine: 1 + 2 = 3. Das Ergebnis ist 703." },
-          { typ: "auftrag", id: "m-null-jagd", art: "forschen", titel: "Null-Jagd", text: "Denk dir drei Divisionen aus, bei denen eine 0 im Ergebnis steht. Trick: Nimm ein Ergebnis mit 0, zum Beispiel 305, und rechne 305 · 7 = 2 135. Dann ist 2 135 : 7 deine Aufgabe. Lass jemanden aus deiner Familie rechnen. Tappt er in die Null-Falle?" },
+          { typ: "achsen", id: "f-achsen", kann: "k31", titel: "Symmetrieachsen finden" },
+          { typ: "spiegeln", id: "f-spiegel-gerade", kann: "k32", titel: "An einer Geraden spiegeln", art: "achse", richtung: "achsen", beruehrt: true },
+          { typ: "wahr", id: "f-rechteck-diagonale", kann: "k31", satz: "Die Diagonalen eines Rechtecks sind immer Symmetrieachsen.", wahr: false, korrektur: "Das gilt nur beim Quadrat. Bei anderen Rechtecken passen die Hälften beim Falten an der Diagonale nicht aufeinander." },
+          { typ: "spiegelfehler", id: "f-spiegel-fehler", kann: "k32", titel: "Detektiv: Wurde richtig gespiegelt?", art: "achse", richtung: "alle" },
+          { typ: "spiegeln", id: "f-spiegel-schraeg", kann: "k32", titel: "An einer schrägen Geraden spiegeln", art: "achse", richtung: "diagonal" },
+          { typ: "papier", id: "f-papier-achse", kann: "k32", titel: "Auf Papier: Dreieck an g spiegeln", form: "achse", richtung: "diagonal" },
+          { typ: "gruppen", id: "f-buchstaben-achse", kann: "k31", frageWahl: "Ist der Druckbuchstabe achsensymmetrisch?", frageAntippen: "Tippe alle Druckbuchstaben an:", gruppen: { "achsensymmetrisch": ["A", "M", "T", "U", "H", "X"], "nicht achsensymmetrisch": ["F", "G", "L", "P", "R", "N"] }, tipp: "Falte den Buchstaben in Gedanken, einmal in der Mitte von oben nach unten, einmal quer." },
+          { typ: "begriff", id: "f-symmetrieachse", kann: "k31", begriff: "die Symmetrieachse", bedeutung: "Die Faltlinie einer Figur. An ihr passen beide Hälften genau aufeinander.", auch: ["Spiegelachse", "die Spiegelachse"] },
+          { typ: "luecke", id: "f-achse-luecke", kann: "k32", titel: "Setze die Wörter ein.", text: "Punkt und Spiegelpunkt haben den {gleichen} Abstand zur Symmetrieachse. Ihre Verbindung steht {senkrecht} auf der Achse.", extra: ["doppelten", "parallel"] },
+          { typ: "frage", id: "f-kreis-achsen", kann: "k31", frage: "Wie viele Symmetrieachsen hat ein Kreis?", antwort: "unendlich viele", falsch: ["4", "8", "keine"], erklaerung: "Jede Gerade durch den Mittelpunkt ist eine Symmetrieachse." },
+          { typ: "papier", id: "f-papier-achse2", kann: "k32", titel: "Auf Papier: noch ein Dreieck spiegeln", form: "achse", richtung: "achsen" },
+          { typ: "auftrag", id: "f-a-faltstern", art: "basteln", titel: "Weihnachtsstern falten", text: "Falte ein Blatt zweimal, schneide Muster hinein und klapp es auf. Wie viele Symmetrieachsen hat dein Stern? Häng ihn ans Fenster." },
         ],
       },
       {
-        id: "rest",
-        name: "Mit Rest",
-        icon: "🧩",
-        warum: { frage: "Du hast 50 Hundekekse und packst immer 6 in eine Tüte. Was passiert mit den übrigen?", text: "Nicht jede Teilung geht glatt auf. Was übrig bleibt, ist der Rest. Und dann musst du überlegen: Zählen nur die vollen Tüten, oder brauchst du für den Rest noch eine?" },
-        fakten: [
-          "Ein Jahr hat 365 Tage. 365 : 7 = 52 Rest 1. Deshalb fällt dein Geburtstag meist jedes Jahr auf den nächsten Wochentag.",
-          "Eine Zahl geht ohne Rest durch 3, wenn ihre Quersumme durch 3 geht. Bei 252 ist die Quersumme 2 + 5 + 2 = 9, also ist 252 : 3 = 84 ohne Rest.",
-          "Gerade Zahlen gehen immer glatt durch 2. Bei ungeraden Zahlen bleibt immer der Rest 1.",
+        id: "punktsym", name: "Punktsymmetrie", icon: "🃏", buch: "Seite 57 bis 60",
+        warum: { frage: "Warum kannst du eine Spielkarte nie falsch herum halten?", text: "Weil sie punktsymmetrisch ist. Drehst du sie auf den Kopf, sieht sie genauso aus. Windräder und manche Logos funktionieren genauso." },
+        fakten: ["Viele Spielkarten sind punktsymmetrisch, damit man sie nicht umdrehen muss.", "Ein Parallelogramm ist punktsymmetrisch, obwohl es meistens keine einzige Symmetrieachse hat.", "Das Wort NOON (englisch für Mittag) sieht nach einer halben Drehung in Druckbuchstaben genauso aus."],
+        kann: [
+          { id: "k41", text: "Symmetriezentrum finden, Symmetrien erkennen" },
+          { id: "k42", text: "Figuren an einem Punkt spiegeln" },
         ],
+        pruefung: [{ k: "f-zentrum", m: "zentrum-lesen", p: 2, a: true }, { k: "f-symart", m: "symart-wahl", p: 2 }, { k: "f-spiegel-punkt", m: "spiegel-figur", p: 3, a: true }, { k: "f-punkt-fehler", m: "spiegel-fehler", p: 2 }, { k: "f-papier-punkt", m: "papier", p: 3, a: true }],
         erklaerung: [
-          { titel: "Wenn etwas übrig bleibt", bild: svg(230, tuetenBild(14, 4)), text: ["14 Leckerli, immer 4 in eine Tüte. 3 Tüten werden voll, 2 Leckerli bleiben übrig.", "Man schreibt: 14 : 4 = 3 Rest 2."] },
-          { titel: "Im Heft", rechnung: { a: 157, b: 4, bis: "alles" }, text: ["157 : 4. Die Combo läuft wie immer. Am Ende ist keine Ziffer mehr zum Herunterholen da, aber es bleibt 1 übrig.", "Das ist der Rest: 157 : 4 = 39 Rest 1."] },
-          { titel: "Der Rest ist immer kleiner", text: ["Teilst du durch 4, kann der Rest nur 0, 1, 2 oder 3 sein.", "Bleiben 4 oder mehr übrig, hätte die 4 noch einmal hineingepasst. Dann war deine Ziffer zu klein."] },
-          { titel: "Die Probe mit Rest", text: ["Ergebnis mal Divisor, dann den Rest dazu. Kommt der Dividend heraus, stimmt alles.", "39 · 4 = 156, und 156 + 1 = 157. Stimmt!"] },
-          { titel: "Lies die Frage genau", bild: svg(230, tuetenBild(50, 6)), text: ["50 : 6 = 8 Rest 2.", "«Wie viele Tüten werden voll?» 8. «Wie viele Tüten brauchst du für alle Kekse?» 9, denn die 2 übrigen brauchen auch eine Tüte. «Wie viele bleiben übrig?» 2."] },
-          { titel: "Check", check: { frage: "50 Kekse, immer 6 in eine Tüte. Wie viele Tüten brauchst du für alle Kekse?", antwort: "9", falsch: ["8", "2", "6"], erklaerung: "50 : 6 = 8 Rest 2. 8 Tüten sind voll, für die 2 übrigen brauchst du noch eine: 9." } },
+          { titel: "Der Dreh-Test", bild: bildDrehung, text: ["Eine Figur ist punktsymmetrisch, wenn sie nach einer halben Drehung genauso aussieht. Dreh einfach dein Blatt auf den Kopf.", "Der Punkt, um den du drehst, heißt Symmetriezentrum Z."] },
+          { titel: "Das Zentrum finden", bild: bildDrehung, text: ["Verbinde zwei Ecken, die sich genau gegenüberliegen. Mach das noch einmal mit zwei anderen Ecken.", "Wo sich die Linien schneiden, liegt Z. Z ist immer genau in der Mitte."] },
+          { titel: "An einem Punkt spiegeln", bild: bildPunktGeo, text: ["1. Leg die lange Kante durch A und Z, die 0 genau auf Z.", "2. Lies den Abstand von A zu Z ab.", "3. Mach auf der anderen Seite von Z im gleichen Abstand den Punkt A'."] },
+          { titel: "Mit Kästchen zählen", bild: bildPunktSp, text: ["Von A(1|2) zu Z(5|4) geht es 4 nach rechts und 2 nach oben. Noch einmal dasselbe von Z aus: A'(9|6).", "So kannst du deine Zeichnung jedes Mal prüfen."] },
+          { titel: "Achse oder Punkt?", bild: bildVergleich, text: ["Am Punkt gespiegelt: Das Bild steht auf dem Kopf, wie nach einer halben Drehung.", "An der Geraden gespiegelt: Das Bild ist umgeklappt, wie im Spiegel. Lies in der Arbeit genau, was gefragt ist."] },
+          { titel: "Check", check: { frage: "Wo liegt Z bei einem Punkt A und seinem Spiegelpunkt A'?", antwort: "genau in der Mitte zwischen A und A'", falsch: ["auf A'", "irgendwo neben der Verbindung"], erklaerung: "Z halbiert die Strecke von A nach A'." } },
         ],
         karten: [
-          { typ: "begriff", id: "m-rest", begriff: "der Rest", bedeutung: "Was übrig bleibt, wenn eine Teilung nicht glatt aufgeht. Er ist immer kleiner als der Divisor." },
-          { typ: "teilen", id: "m-rest3", titel: "Dreistellig mit Rest", stellen: 3, divisor: [3, 9], rest: true, null: false },
-          { typ: "wahr", id: "m-rest-gross", satz: "Der Rest darf auch größer sein als der Divisor.", wahr: false, korrektur: "Der Rest ist immer kleiner als der Divisor. Sonst hätte der Divisor noch einmal hineingepasst." },
-          { typ: "sach", id: "m-sach-tueten", titel: "Volle Tüten", text: "Du backst {a} Hundekekse und packst immer {b} in eine Tüte.", frage: "Wie viele Tüten werden voll?", antwort: "q", a: [40, 99], b: [4, 9], rest: true, einheit: "Tüten" },
-          { typ: "begriff", id: "m-probe", begriff: "die Probe", bedeutung: "Die Rechnung rückwärts zum Prüfen: Ergebnis mal Divisor, plus Rest. Dann muss der Dividend herauskommen." },
-          { typ: "teilen", id: "m-rest4", titel: "Vierstellig mit Rest", stellen: 4, divisor: [3, 9], rest: true },
-          { typ: "umkehr", id: "m-umkehr-rest", titel: "Welche Zahl fehlt? (mit Rest)", stellen: [2, 3], divisor: [3, 9], rest: true },
-          { typ: "sach", id: "m-sach-autos", titel: "Alle mitnehmen", text: "{a} Kinder fahren zum Schwimmbad. In jedes Auto passen {b} Kinder.", frage: "Wie viele Autos braucht ihr mindestens?", antwort: "auf", a: [21, 59], b: [3, 4], rest: true, einheit: "Autos" },
-          { typ: "sach", id: "m-sach-perlen", titel: "Was bleibt übrig?", text: "Du hast {a} Perlen aus Ofenknete geformt und fädelst immer {b} auf ein Armband.", frage: "Wie viele Perlen bleiben übrig?", antwort: "r", a: [50, 200], b: [6, 9], rest: true, einheit: "Perlen" },
-          { typ: "detektiv", id: "m-det-rechnen", titel: "Detektiv: Rechenfehler", stellen: [3, 4], divisor: [3, 9], fehler: ["minus", "mal"] },
-          { typ: "auftrag", id: "m-armbaender", art: "basteln", titel: "Knete-Armbänder", text: "Forme 30 kleine Perlen aus Ofenknete. Wie viele Armbänder mit je 7 Perlen kannst du auffädeln? Wie viele Perlen bleiben übrig? Rechne erst, dann fädel nach und mach die Probe." },
+          { typ: "zentrum", id: "f-zentrum", kann: "k41", titel: "Das Symmetriezentrum finden" },
+          { typ: "spiegeln", id: "f-spiegel-punkt", kann: "k42", titel: "An einem Punkt spiegeln", art: "punkt" },
+          { typ: "symart", id: "f-symart", kann: "k41", titel: "Achsensymmetrisch, punktsymmetrisch oder beides?" },
+          { typ: "spiegelfehler", id: "f-punkt-fehler", kann: "k42", titel: "Detektiv: Wurde an Z richtig gespiegelt?", art: "punkt" },
+          { typ: "wahr", id: "f-jede-punkt-achse", kann: "k41", satz: "Jede punktsymmetrische Figur ist auch achsensymmetrisch.", wahr: false, korrektur: "Ein Parallelogramm ist punktsymmetrisch, hat aber meistens keine Symmetrieachse." },
+          { typ: "papier", id: "f-papier-punkt", kann: "k42", titel: "Auf Papier: Viereck an Z spiegeln", form: "punkt", ecken: 4 },
+          { typ: "gruppen", id: "f-buchstaben-punkt", kann: "k41", frageWahl: "Ist der Druckbuchstabe punktsymmetrisch?", frageAntippen: "Tippe alle Druckbuchstaben an:", gruppen: { "punktsymmetrisch": ["N", "S", "Z", "H", "X", "O"], "nicht punktsymmetrisch": ["A", "F", "T", "L", "E", "M"] }, tipp: "Dreh dein Gerät in Gedanken auf den Kopf. Sieht der Buchstabe noch genauso aus?" },
+          { typ: "begriff", id: "f-symmetriezentrum", kann: "k41", begriff: "das Symmetriezentrum", bedeutung: "Der Punkt Z, um den man eine punktsymmetrische Figur halb dreht. Er liegt immer in der Mitte.", auch: ["Spiegelzentrum", "das Spiegelzentrum"] },
+          { typ: "frage", id: "f-quadrat-beides", kann: "k41", frage: "Welche Figur ist achsensymmetrisch und auch punktsymmetrisch?", antwort: "Quadrat", falsch: ["gleichschenkliges Dreieck", "Pfeil nach oben", "Herz"], erklaerung: "Das Quadrat hat 4 Symmetrieachsen und sieht nach einer halben Drehung gleich aus." },
+          { typ: "luecke", id: "f-punkt-luecke", kann: "k42", titel: "Setze die Wörter ein.", text: "Beim Spiegeln an Z liegt Z genau in der {Mitte} von A und A'. Das Bild sieht aus wie nach einer {halben} Drehung.", extra: ["Ecke", "ganzen"] },
+          { typ: "papier", id: "f-papier-punkt3", kann: "k42", titel: "Auf Papier: Dreieck an Z spiegeln", form: "punkt", ecken: 3 },
+          { typ: "papier", id: "f-schatz", kann: "k42", titel: "Boss: Finde den Schatz", form: "schatz" },
+          { typ: "auftrag", id: "f-a-windrad", art: "basteln", titel: "Windrad", text: "Bastle aus einem quadratischen Blatt ein Windrad: von den Ecken aus Richtung Mitte einschneiden, jede zweite Spitze zur Mitte klappen, feststecken. Dreh es halb: Sieht es noch genauso aus?" },
         ],
       },
       {
-        id: "zweistellig",
-        name: "Zweistellig teilen",
-        icon: "🚀",
-        warum: { frage: "Eure Klasse hat 1 344 € für den Ausflug gesammelt. Ihr seid 28 Kinder. Wie viel ist das pro Kind?", text: "Oft teilst du durch Zahlen wie 12, 24 oder 28: Monate, Stunden, Kinder in der Klasse. Das geht mit denselben vier Moves. Nur das Teilen ist kniffliger. Dafür gibt es die Einmaleins-Leiter." },
-        fakten: [
-          "Schon die Babylonier haben mit der 60 gerechnet. Die 60 lässt sich ohne Rest durch 1, 2, 3, 4, 5, 6, 10, 12, 15, 20, 30 und 60 teilen.",
-          "Ein Tag hat 24 Stunden. 24 lässt sich ohne Rest durch 1, 2, 3, 4, 6, 8, 12 und 24 teilen.",
-          "1 344 : 28 = 48. Jedes Kind bekommt also 48 € für den Ausflug.",
+        id: "vierecke", name: "Besondere Vierecke", icon: "🏠", buch: "Seite 62 bis 65",
+        warum: { frage: "Ist ein Quadrat auch ein Rechteck?", text: "Ja! Ein Quadrat hat alles, was ein Rechteck braucht, und noch mehr. Beim Haus der Vierecke siehst du, wer zu wem gehört. So kannst du in der Arbeit jede Begründung schreiben." },
+        fakten: ["Ein Quadrat hört auf sechs Namen: Quadrat, Rechteck, Raute, Parallelogramm, Drachenviereck und Trapez.", "Ecken beschriftet man gegen den Uhrzeigersinn: A, B, C, D.", "Fliesen können Quadrate, Rechtecke, Rauten oder Parallelogramme sein. Alle passen ohne Lücke aneinander."],
+        kann: [
+          { id: "k51", text: "Besondere Vierecke erkennen und benennen" },
+          { id: "k52", text: "Vierecke zeichnen, zum Beispiel Parallelogramme" },
         ],
+        pruefung: [{ k: "f-viereck", m: "viereck-wahl", p: 1 }, { k: "f-viereck", m: "viereck-namen", p: 3, a: true }, { k: "f-ergaenze", m: "ergaenze-setzen", p: 2, a: true }, { k: "f-raute-quadrat", m: "wahr", p: 1 }, { k: "f-papier-viereck", m: "papier", p: 3, a: true }],
         erklaerung: [
-          { titel: "Gleiche Moves, größerer Divisor", rechnung: { a: 864, b: 12, bis: 1 }, text: ["864 : 12. Passt die 12 in die 8? Nein. Also nimmst du 86.", "Teilen: Wie oft passt 12 in 86?"] },
-          { titel: "Die Einmaleins-Leiter", rechnung: { a: 864, b: 12, bis: 1, leiter: true }, text: ["Schreib dir die Vielfachen von 12 auf: 12, 24, 36, 48, 60, 72, 84, 96, 108.", "Die größte Zahl, die noch in 86 passt, ist 84. Das ist 7 · 12. Also passt die 12 siebenmal hinein."] },
-          { titel: "Schätzen mit Runden", text: ["Ohne Leiter hilft Runden. Bei 98 : 23 denkst du: 23 ist ungefähr 20. Und 20 passt etwa 4-mal in 98.", "Dann prüfst du: 4 · 23 = 92. Das passt, und 5 · 23 = 115 wäre zu viel. Also 4."] },
-          { titel: "Fertig gerechnet", rechnung: { a: 864, b: 12, bis: "alles" }, text: ["86 − 84 = 2. Die 4 herunter: 24. 12 passt 2-mal in 24, Rest 0.", "864 : 12 = 72. Probe: 72 · 12 = 864."] },
-          { titel: "Check", check: { frage: "Wie oft passt 23 in 98?", antwort: "4", falsch: ["3", "5"], erklaerung: "4 · 23 = 92 passt, 5 · 23 = 115 ist zu viel. Also 4-mal, Rest 6." } },
+          { titel: "Das Haus der Vierecke", bild: bildHaus, text: ["Je weiter oben, desto mehr Eigenschaften. Ganz oben wohnt das Quadrat.", "Jedes Viereck heißt auch so wie alle Zimmer, die du von dort nach unten erreichst. Von der Raute kommst du zum Drachenviereck und zum Parallelogramm, und von da zum Trapez. Vom Rechteck kommst du nur gerade nach unten: Ein Rechteck ist kein Drachenviereck."] },
+          { titel: "Woran du sie erkennst", text: ["Quadrat: vier gleich lange Seiten, vier rechte Winkel. Rechteck: vier rechte Winkel. Raute: vier gleich lange Seiten.", "Parallelogramm: Gegenüberliegende Seiten sind parallel."] },
+          { titel: "Trapez und Drachenviereck", bild: bildTrennung, text: ["Trapez: Zwei gegenüberliegende Seiten sind parallel.", "Drachenviereck: Jeweils zwei benachbarte Seiten sind gleich lang, wie beim Papierdrachen."] },
+          { titel: "Ein Parallelogramm zeichnen", bild: bildPgZeichnen, text: ["1. Zeichne AB. 2. Zeichne BC schräg nach oben. 3. Zeichne die Parallele zu AB durch C und die Parallele zu BC durch A. Wo sie sich treffen, ist D.", "Deshalb musst du Parallelen sicher zeichnen können. Das ist Station 1."] },
+          { titel: "Sätze mit «jedes»", text: ["«Jedes Quadrat ist eine Raute.» Stimmt, denn alle vier Seiten sind gleich lang.", "«Jede Raute ist ein Quadrat.» Stimmt nicht. Ein Gegenbeispiel reicht: eine schiefe Raute ohne rechte Winkel."] },
+          { titel: "Check", check: { frage: "Welcher Satz stimmt?", antwort: "Jedes Rechteck ist ein Parallelogramm.", falsch: ["Jedes Parallelogramm ist ein Rechteck.", "Jedes Trapez ist ein Quadrat."], erklaerung: "Beim Rechteck sind gegenüberliegende Seiten immer parallel. Umgekehrt hat ein Parallelogramm nicht immer rechte Winkel." } },
         ],
         karten: [
-          { typ: "passt", id: "m-passt", titel: "Wie oft passt das?", divisor: [11, 49] },
-          { typ: "teilen", id: "m-z3", titel: "Dreistellig durch zweistellig", stellen: 3, divisor: [11, 29], rest: false, null: false },
-          { typ: "wahr", id: "m-zwei-anfang", satz: "Bei einem zweistelligen Divisor fängst du immer mit genau zwei Ziffern an.", wahr: false, korrektur: "Nicht immer. Bei 864 : 12 passen die ersten zwei Ziffern (86). Bei 1 344 : 28 ist 13 zu klein, dann nimmst du 134." },
-          { typ: "teilen", id: "m-z4", titel: "Vierstellig durch zweistellig", stellen: 4, divisor: [11, 49], rest: false },
-          { typ: "kopf", id: "m-kopf-zehner2", titel: "Nullen streichen", form: "zehner" },
-          { typ: "teilen", id: "m-zrest", titel: "Zweistellig mit Rest", stellen: [3, 4], divisor: [11, 39], rest: true },
-          { typ: "ueberschlag", id: "m-ueberschlag2", titel: "Überschlag zweistellig", stellen: [4, 5], divisor: [11, 49] },
-          { typ: "sach", id: "m-sach-klasse", titel: "Klassenkasse", text: "Eure Klasse hat {a} € für einen Ausflug gesammelt. Ihr seid {b} Kinder.", frage: "Wie viel Euro sind das für jedes Kind?", antwort: "q", a: [400, 1500], b: [24, 30], rest: false, einheit: "€" },
-          { typ: "teilen", id: "m-boss-z", titel: "Boss: fünfstellig durch zweistellig", stellen: 5, divisor: [12, 49], boss: true },
-          { typ: "auftrag", id: "m-leiter", art: "forschen", titel: "Deine Leiter", text: "Schreib die Einmaleins-Leiter von 24 auf ein Blatt: 24, 48, 72 und so weiter bis 9 · 24. Prüfe jede Zahl mit dem Taschenrechner eines Erwachsenen. Häng das Blatt über deinen Schreibtisch." },
+          { typ: "viereck", id: "f-viereck", kann: "k51", titel: "Wie heißt das Viereck?" },
+          { typ: "ergaenze", id: "f-ergaenze", kann: "k52", titel: "Die vierte Ecke finden" },
+          { typ: "paare", id: "f-viereck-paare", kann: "k51", titel: "Welche Eigenschaft passt genau?", paare: [["Quadrat", "vier gleich lange Seiten und vier rechte Winkel"], ["Rechteck", "vier rechte Winkel, Seiten verschieden lang"], ["Raute", "vier gleich lange Seiten, keine rechten Winkel"], ["Trapez", "nur ein Paar paralleler Seiten"]] },
+          { typ: "wahr", id: "f-raute-quadrat", kann: "k51", satz: "Jede Raute ist ein Quadrat.", wahr: false, korrektur: "Eine Raute muss keine rechten Winkel haben. Umgekehrt stimmt es: Jedes Quadrat ist eine Raute." },
+          { typ: "papier", id: "f-papier-viereck", kann: "k52", titel: "Auf Papier: Viereck mit Maßen zeichnen", form: "viereck" },
+          { typ: "wahr", id: "f-quadrat-rechteck", kann: "k51", satz: "Jedes Quadrat ist auch ein Rechteck.", wahr: true, erklaerung: "Stimmt. Ein Quadrat hat vier rechte Winkel, mehr braucht ein Rechteck nicht." },
+          { typ: "begriff", id: "f-raute", kann: "k51", begriff: "die Raute", bedeutung: "Viereck mit vier gleich langen Seiten. Rechte Winkel braucht es nicht." },
+          { typ: "begriff", id: "f-parallelogramm", kann: "k51", begriff: "das Parallelogramm", bedeutung: "Viereck, bei dem gegenüberliegende Seiten jeweils parallel sind." },
+          { typ: "begriff", id: "f-drachen", kann: "k51", begriff: "das Drachenviereck", bedeutung: "Viereck, bei dem jeweils zwei benachbarte Seiten gleich lang sind.", auch: ["Drachen", "der Drachen"] },
+          { typ: "begriff", id: "f-trapez", kann: "k51", begriff: "das Trapez", bedeutung: "Viereck mit zwei gegenüberliegenden Seiten, die parallel sind." },
+          { typ: "wahr", id: "f-trapez-pg", kann: "k51", satz: "Jedes Trapez ist ein Parallelogramm.", wahr: false, korrektur: "Beim Trapez müssen nur zwei Seiten parallel sein, beim Parallelogramm beide Paare. Umgekehrt stimmt es: Jedes Parallelogramm ist ein Trapez." },
+          { typ: "frage", id: "f-vier-achsen", kann: "k51", frage: "Welches Viereck hat immer genau 4 Symmetrieachsen?", antwort: "Quadrat", falsch: ["Rechteck", "Raute", "Trapez"], erklaerung: "Das Quadrat: zwei Achsen durch die Seitenmitten und zwei Diagonalen." },
+          { typ: "frage", id: "f-uhrzeiger", kann: "k52", frage: "Wie beschriftet man die Ecken eines Vierecks?", antwort: "A, B, C, D gegen den Uhrzeigersinn", falsch: ["A, B, C, D im Uhrzeigersinn", "von oben nach unten", "mit kleinen Buchstaben"], erklaerung: "Große Buchstaben für die Ecken, gegen den Uhrzeigersinn. Kleine Buchstaben sind für die Seiten." },
+          { typ: "papier", id: "f-papier-pg", kann: "k52", titel: "Auf Papier: noch ein Parallelogramm", form: "viereck", arten: ["Parallelogramm"] },
+          { typ: "auftrag", id: "f-a-jagd", art: "forschen", titel: "Viereck-Jagd", text: "Such in der Wohnung ein Quadrat, ein Rechteck, ein Parallelogramm und ein Trapez. Lampenschirme und Taschen sind gute Verstecke. Findest du sogar eine Raute?" },
         ],
       },
       {
-        id: "alltag",
-        name: "Rechnen im Alltag",
-        icon: "🐶",
-        warum: { frage: "Wie lange reicht eine Packung Leckerli für {hund}?", text: "Teilen steckt in vielen Alltagsfragen: Wie lange reicht das Futter, wie lange musst du sparen, wie viele Busse braucht die Schule? Der Trick ist, aus dem Text die richtige Rechnung zu machen." },
-        fakten: [
-          "In Deutschland muss im Laden bei vielen Waren auch der Grundpreis stehen, zum Beispiel der Preis pro Kilogramm. Er entsteht durch Teilen und hilft beim Vergleichen.",
-          "Rechnest du mit Cent statt mit Euro, bleibt beim Teilen alles ohne Komma: 3 € sind 300 Cent.",
+        id: "kreise", name: "Kreise", icon: "🎯", buch: "Seite 66 bis 68",
+        warum: { frage: "{hund} ist an einer 3 Meter langen Leine am Baum angebunden. Welche Form hat der Platz zum Schnüffeln?", text: "Ein Kreis. Der Baum ist der Mittelpunkt, die Leine ist der Radius. Genau so arbeitet dein Zirkel: Die Spitze ist der Baum, die Mine läuft im gleichen Abstand rundherum." },
+        fakten: ["Der Mittelkreis auf dem Fußballfeld hat einen Radius von 9,15 Metern.", "Runde Gullydeckel können nicht in den Schacht fallen, egal wie man sie dreht. Eckige schon.", "Alle Durchmesser eines Kreises sind gleich lang."],
+        kann: [
+          { id: "k61", text: "Mittelpunkt, Radius und Durchmesser kennen" },
+          { id: "k62", text: "Kreise ins Koordinatensystem zeichnen" },
         ],
+        pruefung: [{ k: "f-kreis-rechnen", m: "kreis-rechnen", p: 1, a: true }, { k: "f-kreis-zeichnen", m: "kreis-setzen", p: 2, a: true }, { k: "f-kreis-lage", m: "kreislage-kopf", p: 2 }, { k: "f-papier-kreis", m: "papier", p: 3, a: true }, { k: "f-papier-zwei", m: "papier", p: 3 }],
         erklaerung: [
-          { titel: "Vom Text zur Rechnung", text: ["1. Was weißt du? 2. Was ist gefragt? 3. Schreib die Rechnung auf. 4. Rechne. 5. Schreib einen Antwortsatz.", "Beispiel: Eine Packung hat 96 Leckerli. {hund} bekommt jeden Tag 4. Gefragt: Wie viele Tage reicht die Packung? Rechnung: 96 : 4 = 24. Antwort: Die Packung reicht 24 Tage."] },
-          { titel: "Passt die Antwort?", text: ["Prüf am Ende, ob die Zahl sinnvoll ist. Eine Packung, die 2 400 Tage reicht, wäre seltsam.", "Und lies die Frage noch einmal: Sind nur die vollen Tüten gefragt, oder musst du alle unterbringen? Dann brauchst du für den Rest noch eins mehr."] },
-          { titel: "Check", check: { frage: "Eine Packung hat 96 Leckerli. Jeden Tag gibt es 4. Wie viele Tage reicht die Packung?", antwort: "24 Tage", falsch: ["240 Tage", "100 Tage", "92 Tage"], erklaerung: "96 : 4 = 24. Überschlag: 100 : 4 = 25, das passt." } },
+          { titel: "Die drei Begriffe", bild: bildKreis, text: ["Der Mittelpunkt M ist genau in der Mitte. Der Radius r geht von M bis zum Rand.", "Der Durchmesser d geht von Rand zu Rand durch M. Er ist doppelt so lang: d = 2 · r."] },
+          { titel: "Einen Kreis zeichnen", text: ["1. Trag den Mittelpunkt M ein.", "2. Stell den Zirkel am Geodreieck genau auf den Radius ein. Steht in der Aufgabe der Durchmesser? Dann erst halbieren!", "3. Spitze in M stecken, am Griff anfassen und rundherum drehen. Leg ein Heft darunter, dann rutscht nichts."] },
+          { titel: "Auf, innerhalb, außerhalb", bild: bildLage, text: ["A liegt auf dem Kreis: genau auf der Linie. B liegt innerhalb, C liegt außerhalb.", "Es kommt nur auf den Abstand zu M an: gleich dem Radius, kleiner oder größer."] },
+          { titel: "Zwei Kreise", bild: bildZwei, text: ["Wo sich zwei Kreise schneiden, sind die Punkte von P genau 3 cm und von Q genau 2 cm entfernt.", "So findest du mit dem Zirkel Punkte, die zwei Abstände gleichzeitig haben."] },
+          { titel: "Check", check: { frage: "Du sollst einen Kreis mit dem Durchmesser 8 cm zeichnen. Wie weit stellst du den Zirkel ein?", antwort: "4 cm", falsch: ["8 cm", "16 cm"], erklaerung: "Der Zirkel braucht den Radius, und der ist die Hälfte vom Durchmesser." } },
         ],
         karten: [
-          { typ: "sach", id: "m-sach-leckerli", titel: "Leckerli-Vorrat", text: "Ein Beutel hat {a} Leckerli. {hund} bekommt jeden Tag {b} Stück.", frage: "Wie viele Tage reicht der Beutel?", antwort: "q", a: [60, 300], b: [3, 8], rest: false, einheit: "Tage" },
-          { typ: "sach", id: "m-sach-sparen", titel: "Sparen", text: "Du willst Kopfhörer für {a} € kaufen. Jede Woche legst du {b} € zur Seite.", frage: "Wie viele Wochen musst du mindestens sparen?", antwort: "auf", a: [40, 150], b: [4, 9], rest: true, einheit: "Wochen" },
-          { typ: "sach", id: "m-sach-karten", titel: "Sammelkarten", text: "{a} Sammelkarten werden gerecht an {b} Kinder verteilt.", frage: "Wie viele Karten bekommt jedes Kind?", antwort: "q", a: [100, 999], b: [3, 9], rest: false, einheit: "Karten" },
-          { typ: "sach", id: "m-sach-playmobil", titel: "Knete-Bäckerei", text: "Du formst {a} Brötchen aus Ofenknete für deinen Playmobil-Laden. In jeden Korb passen {b}.", frage: "Wie viele Körbe brauchst du für alle Brötchen?", antwort: "auf", a: [30, 150], b: [6, 12], rest: true, einheit: "Körbe" },
-          { typ: "sach", id: "m-sach-kino", titel: "Kino", text: "{b} Freundinnen kaufen zusammen Kinokarten und Popcorn für {a} €. Sie teilen gerecht.", frage: "Wie viel Euro zahlt jede?", antwort: "q", a: [24, 99], b: [3, 6], rest: false, einheit: "€" },
-          { typ: "sach", id: "m-sach-busse", titel: "Busse", text: "Die Schule macht einen Ausflug mit {a} Kindern. In einen Bus passen {b} Kinder.", frage: "Wie viele Busse braucht die Schule?", antwort: "auf", a: [100, 400], b: [42, 56], rest: true, einheit: "Busse" },
-          { typ: "detektiv", id: "m-det-alle", titel: "Detektiv: alle Fehler", stellen: [4, 5], divisor: [3, 9] },
-          { typ: "teilen", id: "m-boss-mix", titel: "Boss: fünfstellig durch einstellig", stellen: 5, divisor: [3, 9], boss: true },
-          { typ: "auftrag", id: "m-preis", art: "forschen", titel: "Preis-Detektiv", text: "Schau beim Einkaufen mit einem Erwachsenen auf eine Großpackung, zum Beispiel 6 Joghurts zusammen. Rechne den Preis in Cent um und teile: Was kostet ein Joghurt? Ist die Großpackung billiger als 6 einzelne?" },
+          { typ: "kreisname", id: "f-kreis-name", kann: "k61", titel: "Teile des Kreises" },
+          { typ: "kreiszeichnen", id: "f-kreis-zeichnen", kann: "k62", titel: "Kreis zeichnen" },
+          { typ: "kreisrechnen", id: "f-kreis-rechnen", kann: "k61", titel: "Radius und Durchmesser" },
+          { typ: "kreislage", id: "f-kreis-lage", kann: "k62", titel: "Auf, innerhalb oder außerhalb?" },
+          { typ: "frage", id: "f-zirkel", kann: "k61", frage: "Ein Kreis soll den Durchmesser 10 cm haben. Wie weit stellst du den Zirkel ein?", antwort: "5 cm", falsch: ["10 cm", "20 cm", "2,5 cm"], erklaerung: "Der Zirkel wird immer auf den Radius eingestellt: 10 : 2 = 5 cm." },
+          { typ: "papier", id: "f-papier-kreis", kann: "k62", titel: "Auf Papier: Kreis im Koordinatensystem", form: "kreis" },
+          { typ: "begriff", id: "f-radius", kann: "k61", begriff: "der Radius", bedeutung: "Die Strecke vom Mittelpunkt bis zur Kreislinie." },
+          { typ: "begriff", id: "f-durchmesser", kann: "k61", begriff: "der Durchmesser", bedeutung: "Die Strecke durch den Mittelpunkt, von Rand zu Rand. Doppelt so lang wie der Radius." },
+          { typ: "begriff", id: "f-mittelpunkt", kann: "k61", begriff: "der Mittelpunkt", bedeutung: "Der Punkt M, der von allen Punkten der Kreislinie gleich weit entfernt ist." },
+          { typ: "wahr", id: "f-radius-doppelt", kann: "k61", satz: "Der Radius ist doppelt so lang wie der Durchmesser.", wahr: false, korrektur: "Umgekehrt: Der Durchmesser ist doppelt so lang wie der Radius." },
+          { typ: "papier", id: "f-papier-zwei", kann: "k62", titel: "Auf Papier: zwei Kreise", form: "zweikreise" },
+          { typ: "auftrag", id: "f-a-leine", art: "bewegen", titel: "Riesenkreis", text: "Bau draußen einen Riesenzirkel: Einer hält eine Schnur in der Mitte fest, der andere läuft mit gespannter Schnur rundherum. Wie lang ist dein Radius in Metern? Und der Durchmesser?" },
         ],
       },
     ],

@@ -96,7 +96,7 @@ ok((await ansicht(page)) === "mission-ende", "Tagesmission geschafft");
 await foto("08-mission-ende");
 s = await stand(page);
 ok(s.tage[H].mission === true && s.tage[H].etappen === 3, "Mission im Tag eingetragen");
-ok(s.muenzen > 20 && s.muenzen < 60, `Münzen verdient, aber nicht zu viele (${s.muenzen})`);
+ok(s.muenzen > 45 && s.muenzen < 110, `ordentlich Münzen verdient, aber nicht zu viele (${s.muenzen})`);
 ok(s.tokens >= 3, `Tokens: zwei fehlerfreie Etappen und die Mission (${s.tokens})`);
 ok(s.punkte >= 200, `XP gesammelt (${s.punkte})`);
 ok(s.tage[H].aufgaben >= 18 && s.tage[H].sek >= 0, "Aufgaben gezählt");
@@ -246,7 +246,7 @@ ok(s.muenzen === m0 - 4 && s.gefuettert === 1, "Leckerli gefüttert");
 ok((await page.locator(".kau").count()) === 1, "Tier mampft");
 await page.evaluate(() => { window.__LN.stand().muenzen = 500; window.__LN.speichern(); });
 await page.click("[data-act=tier-reiter][data-arg=zubehoer]");
-ok((await page.locator("[data-act=kaufen]").count()) === 17, "17 Outfit-Teile im Laden");
+ok((await page.locator("[data-act=kaufen]").count()) === 18, "18 Outfit-Teile im Laden");
 await page.click("[data-act=kaufen][data-arg=schleife]");
 s = await stand(page);
 ok(s.besitz.includes("schleife") && s.traegt.includes("schleife"), "Schleife gekauft und angezogen");
@@ -340,7 +340,7 @@ const mA = (await stand(page)).muenzen;
 const aid = await page.getAttribute("[data-act=auftrag-fertig] >> nth=0", "data-arg");
 await page.click("[data-act=auftrag-fertig] >> nth=0");
 s = await stand(page);
-ok(s.auftraege[aid] === H && s.muenzen === mA + 5, "Challenge geschafft: +5 Münzen, Datum gespeichert");
+ok(s.auftraege[aid] === H && s.muenzen === mA + 10, "Challenge geschafft: +10 Münzen, Datum gespeichert");
 ok((await page.locator(".auftrag.erledigt").count()) === 1, "Auftrag als geschafft markiert");
 ok((await page.locator(`[data-act=auftrag-fertig][data-arg="${aid}"]`).count()) === 0, "kein zweites Mal Münzen");
 
@@ -414,10 +414,10 @@ ok((await page.textContent("main")).includes("Testhund") && !(await page.textCon
 await keinPlatzhalter("Lernkarten mit Hundename");
 await heim();
 ok((await page.textContent(".countdown")).includes("14 Tage") && (await page.textContent(".countdown")).includes("Bio-Arbeit"), "Countdown zur Arbeit");
-ok((await page.textContent(".mission")).includes("Bio: Neues zu «Das Skelett»") && /Aufwärmen (Englisch|Mathe|Geometrie|Erdkunde)/.test(await page.textContent(".mission")), "Mission zeigt Schwerpunkt Bio (Arbeit zuerst) und ein anderes Fach zum Aufwärmen");
+ok((await page.textContent(".mission")).includes("Bio: Neues zu «Das Skelett»") && /Aufwärmen (Englisch|Mathe|Erdkunde|100er)/.test(await page.textContent(".mission")), "Mission zeigt Schwerpunkt Bio (Arbeit zuerst) und ein anderes Fach zum Aufwärmen");
 
 // ---------- Englisch: Fach wählen, Vokabeln, strenge Rechtschreibung ----------
-ok((await page.locator(".fach-tab").count()) === 6, "sechs Fächer als Reiter (mit 100er-Liste)");
+ok((await page.locator(".fach-tab").count()) === 5, "fünf Fächer als Reiter (mit 100er-Liste)");
 await page.click("[data-act=fach][data-arg=englisch]");
 ok((await stand(page)).fach === "englisch" && (await page.locator(".fach-tab.aktiv").textContent()).includes("Englisch"), "Englisch gewählt");
 await page.click("[data-act=karten]");
@@ -444,115 +444,36 @@ ok((await stand(page)).fortschritt.englisch && Object.keys((await stand(page)).f
 await heim();
 await keinPlatzhalter("Englisch");
 
-// ---------- Mathe: Erklärung mit Check, Rechen-Werkstatt, Detektiv, Ergebnis, Probe ----------
-await page.click("[data-act=fach][data-arg=mathe]");
+// ---------- Erklärung mit Check (Mathe) ----------
+await page.click("[data-act=fach][data-arg=figuren]");
 ok((await page.locator("[data-act=erklaerungen] .zahl-badge").textContent()) === "6", "So geht's: sechs Erklärungen offen");
 await page.click("[data-act=erklaerungen]");
 ok((await page.locator(".thema-karte").count()) === 6, "eine Erklärung je Thema");
 const erklaere = async (thema, richtigZuerst) => {
-  await page.click(`[data-act=erkl][data-arg="mathe:${thema}"]`);
+  await page.click(`[data-act=erkl][data-arg="figuren:${thema}"]`);
   while (await page.locator("[data-act=erkl-weiter]").count()) await page.click("[data-act=erkl-weiter]");
-  const fo = await page.evaluate((th) => window.LN_FAECHER.find((f) => f.id === "mathe").themen.find((t) => t.id === th).erklaerung.slice(-1)[0].check, thema);
+  const fo = await page.evaluate((th) => window.LN_FAECHER.find((f) => f.id === "figuren").themen.find((t) => t.id === th).erklaerung.slice(-1)[0].check, thema);
   const texte = await page.$$eval("[data-act=erkl-check]", (b) => b.map((x) => x.textContent));
   if (!richtigZuerst) { await page.click(`[data-act=erkl-check][data-arg="${texte.findIndex((t) => t !== fo.antwort)}"]`); ok((await page.locator(".erkl-check .rueck.tipp").count()) === 1, "falsche Check-Antwort: freundlicher Hinweis"); }
   await page.click(`[data-act=erkl-check][data-arg="${texte.indexOf(fo.antwort)}"]`);
 };
 let xp = (await stand(page)).punkte;
-await erklaere("verstehen", false);
-ok((await stand(page)).punkte === xp && !(await stand(page)).gesehen["mathe/verstehen"], "Check erst im zweiten Versuch: noch keine XP");
+await erklaere("kreise", false);
+ok((await stand(page)).punkte === xp && !(await stand(page)).gesehen["figuren/kreise"], "Check erst im zweiten Versuch: noch keine XP");
 await foto("17-erklaerung-check");
 await page.click("[data-act=erkl-fertig]");
 ok((await ansicht(page)) === "erklaerungen", "Fertig führt zurück zur Liste");
-await erklaere("verstehen", true);
+const mErkl = (await stand(page)).muenzen;
+await erklaere("kreise", true);
 await levelUpZu(page);
-ok((await stand(page)).punkte === xp + 15 && (await stand(page)).gesehen["mathe/verstehen"] === H, "Check auf Anhieb: +15 XP, gemerkt");
+ok((await stand(page)).punkte === xp + 15 && (await stand(page)).muenzen === mErkl + 5 && (await stand(page)).gesehen["figuren/kreise"] === H, "Check auf Anhieb: +15 XP und 5 Münzen, gemerkt (ohne Klausur-Bonus, die Arbeit ist noch weit weg)");
 await page.click("[data-act=erkl-fertig]");
 await levelUpZu(page);
 ok((await page.locator(".thema-karte.geschafft").count()) === 1, "geschaffte Erklärung ist markiert");
 await heim();
-// Werkstatt
-await page.click("[data-act=themen]");
-await page.click("[data-act=thema][data-arg=combo]");
-ok((await page.locator("[data-act=erkl].haupt").count()) === 1, "neues Thema: Erklärung wird zuerst angeboten");
-await page.click("[data-act=etappe-los]");
-const setzeAufgabe = (teil, modus, seed) => page.evaluate(([teil, modus, seed]) => { const R = window.__LN.ui().runde; R.specs.splice(R.i + 1, 0, { teil, modus, seed }); }, [teil, modus, seed]);
-const naechste = async () => { const st = await page.evaluate(() => window.__LN.ui().runde.status); if (st === "offen" || st === "tipp") await loese(page); await page.click("[data-act=weiter]"); };
-await setzeAufgabe("m-d4", "teilen-werkstatt", 21);
-await naechste();
-let mm = (await stand(page)).muenzen;
-t = await aufgabe(page);
-ok(t.art === "division" && (await page.locator(".leiter").count()) === 1 && (await page.locator(".moves .move").count()) === 4, "Werkstatt mit Moves-Leiste und Einmaleins-Leiter");
-{
-  const { divSchritt, tippeDivision } = await import("./helfer.mjs");
-  let z = await divSchritt(page);
-  await tippeDivision(page, z.start, "start", z.anfaenge);
-  z = await divSchritt(page);
-  ok(z.typ === "ziffer" && (await page.textContent(".prompt")).includes("Wie oft passt"), "geführt: Frage zum Teilen");
-  await tippeDivision(page, z.wert + 1 > 9 ? z.wert - 1 : z.wert + 1, "ziffer");
-  const hinweis = await page.textContent(".prompt");
-  ok(/Zu viel|noch mehr/.test(hinweis), `falsche Ziffer: Hinweis erklärt den Fehler («${hinweis}»)`);
-  await foto("18-werkstatt-hinweis");
-  ok((await stand(page)).fehler.mathe.includes(t.teil), "Fehler kommt in die Fehlerkiste");
-  await loese(page);
-  ok((await page.evaluate(() => window.__LN.ui().runde.status)) === "richtig" && (await stand(page)).muenzen === mm, "mit einem Fehler geschafft: keine Münze");
-}
-await page.click("[data-act=weiter]");
-await setzeAufgabe("m-d3", "teilen-werkstatt", 22);
-await naechste();
-mm = (await stand(page)).muenzen;
-// fehlerfrei mit der Tastatur
-for (let i = 0; i < 60; i++) {
-  const { divSchritt } = await import("./helfer.mjs"); const z = await divSchritt(page);
-  if (z.status !== "offen") break;
-  if (z.typ === "start") await page.click(`[data-act=div-start][data-arg="${z.anfaenge.indexOf(z.start)}"]`);
-  else if (z.typ === "runter") await page.keyboard.press("Enter");
-  else { await page.keyboard.type(String(z.wert)); if (z.typ !== "ziffer") await page.keyboard.press("Enter"); }
-}
-ok((await page.evaluate(() => window.__LN.ui().runde.status)) === "richtig" && (await page.locator(".stempel").count()) === 1 && (await stand(page)).muenzen === mm + 1, "fehlerfrei mit der Tastatur: Perfekt-Stempel und Münze");
-await foto("19-werkstatt-perfekt");
-await page.click("[data-act=weiter]");
-await setzeAufgabe("m-d3", "teilen-profi", 23);
-await naechste();
-{
-  const { divSchritt, tippeDivision } = await import("./helfer.mjs");
-  ok((await page.locator(".leiter").count()) === 0, "Profi-Modus: ohne Leiter");
-  const z = await divSchritt(page);
-  const vorher = await page.evaluate(() => window.__LN.ui().runde.specs.length);
-  await tippeDivision(page, z.anfaenge.find((a) => a !== z.start), "start", z.anfaenge);
-  await tippeDivision(page, z.anfaenge.find((a) => a !== z.start), "start", z.anfaenge);
-  ok((await page.textContent(".prompt")).includes("Ich trage es für dich ein"), "zweimal falsch: die App hilft und trägt ein");
-  await loese(page);
-  ok((await page.evaluate(() => window.__LN.ui().runde.status)) === "loesung" && (await page.evaluate(() => window.__LN.ui().runde.specs.length)) === vorher + 1, "mit Hilfe geschafft: kommt mit neuen Zahlen noch einmal");
-}
-await page.click("[data-act=weiter]");
-await setzeAufgabe("m-det-null", "detektiv", 24);
-await naechste();
-t = await aufgabe(page);
-await falsch(page);
-ok((await page.locator(".zeile.falsch").count()) === 1 && (await page.evaluate(() => window.__LN.ui().runde.status)) === "tipp", "Detektiv: falsche Zeile rot, Tipp");
-await loese(page);
-ok((await page.locator(".zeile.richtig").count()) === 1 && (await page.textContent(".rueck.gut")).length > 10, "Detektiv: Fehlerzeile gefunden");
-await foto("20-detektiv");
-await page.click("[data-act=weiter]");
-await setzeAufgabe("m-rest4", "teilen-ergebnis", 25);
-await naechste();
-t = await aufgabe(page);
-await page.fill("#eingabe", String(t.loesung.q)); await page.click("[data-act=pruefen]");
-ok((await page.textContent(".rueck.tipp")).includes("Rest"), "Ergebnis ohne Rest: Hinweis auf den Rest");
-await page.fill("#eingabe-rest", String(t.loesung.r)); await page.click("[data-act=pruefen]");
-ok((await page.evaluate(() => window.__LN.ui().runde.status)) === "richtig", "mit Rest richtig");
-await page.click("[data-act=pause-runde]");
-// Lernkarten mit Beispielrechnung
+ok((await page.locator(".camp-held").count()) === 0, "das Klausur-Camp erscheint erst zwei Wochen vor der Arbeit");
 await page.click("[data-act=karten]");
-await page.click("[data-act=karten-thema][data-arg=combo]");
-ok((await page.locator(".karten-rechnung .rechnung").count()) >= 3, "Lernkarten zeigen durchgerechnete Beispiele");
-await heim();
-// Probe: auf Papier rechnen, Ergebnis eingeben
-await page.click("[data-act=probe-start]");
-await page.click("[data-act=probe-los]");
-let mp = 0;
-while ((await ansicht(page)) === "probe" && mp < 40) { await loese(page, { probe: true }); mp++; }
-ok((await ansicht(page)) === "probe-ende" && (await stand(page)).proben.mathe[0].prozent === 100, "Mathe-Probe mit 100 %");
+for (const th of ["geraden", "koordinaten", "achsen", "punktsym", "vierecke", "kreise"]) { await page.click(`[data-act=karten-thema][data-arg=${th}]`); ok((await page.locator(".lernkarte .geo-fig svg").count()) >= 4, `Lernkarten ${th}: Beispiele mit Bild`); }
 await heim();
 await keinPlatzhalter("Mathe");
 
