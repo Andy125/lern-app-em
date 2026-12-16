@@ -234,6 +234,7 @@ label .eingabe { margin-top: 4px; }
 .rueck { margin-top: 16px; border-radius: 16px; padding: 12px 16px; font-size: 18px; }
 .rueck b { font-size: 21px; font-family: "Sora", system-ui, sans-serif; }
 .rueck .btn { margin-top: 10px; min-width: 200px; }
+.rueck .btn.haupt { display: flex; }
 .rueck.gut { background: var(--gut-hell); border: 1.5px solid var(--gut); }
 .rueck.tipp { background: var(--tipp-hell); border: 1.5px solid var(--tipp); }
 .rueck.loesung { background: var(--lila-hell); border: 1.5px solid var(--lila); }
@@ -499,7 +500,8 @@ body.ruhig *, body.ruhig *::before, body.ruhig *::after { animation: none !impor
   .paare { gap: 8px; }
   .option { font-size: 17px; padding: 8px 10px; }
   .wackel, .legende { columns: 1; }
-  .ergebnis { grid-template-columns: 1fr 1fr 54px; }
+  .ergebnis { grid-template-columns: minmax(140px, 1.4fr) minmax(50px, 1fr) 58px; }
+  .ergebnis .balken { min-width: 50px; }
   .auftrag { grid-template-columns: 40px 1fr; padding: 12px; }
   .chips .chip.level { display: none; }
   .mission h2 { font-size: 26px; }
@@ -562,3 +564,89 @@ body.ruhig *, body.ruhig *::before, body.ruhig *::after { animation: none !impor
 @keyframes lauf-rein-l { 0% { transform: translate(-320px, 0); } 30% { transform: translate(-200px, -6px); } 60% { transform: translate(-90px, 0); } 85% { transform: translate(-20px, -4px); } 100% { transform: translate(0, 0); } }
 @keyframes lauf-rein-r { 0% { transform: translate(320px, 0); } 30% { transform: translate(200px, -6px); } 60% { transform: translate(90px, 0); } 85% { transform: translate(20px, -4px); } 100% { transform: translate(0, 0); } }
 @media (max-width: 560px) { .zimmer-box .raum-pfeil { font-size: 13px; padding: 0 10px; } }
+
+/* Zeichnen im Gitter, Koordinaten, Zeichenaufgaben auf Papier */
+.geo-fig { max-width: 620px; }
+.gitter-fig.aktiv svg { cursor: crosshair; touch-action: manipulation; box-shadow: 0 0 0 3px var(--lila); -webkit-user-select: none; user-select: none; -webkit-touch-callout: none; }
+.gitter-fig.aktiv svg * { pointer-events: none; }
+.gitter-info { text-align: center; font-size: 18px; margin: 10px 0 0; }
+.gitter-info b { color: var(--tipp); font-family: "Sora", system-ui, sans-serif; font-size: 22px; }
+.koord-felder { display: flex; align-items: center; justify-content: center; margin: 16px 0 4px; font-family: "Sora", system-ui, sans-serif; font-size: 30px; }
+.koord-felder b { margin: 0 6px; white-space: nowrap; }
+.koord-felder .zahlfeld { width: 84px; text-align: center; font-weight: 700; font-size: 28px; padding: 8px; }
+.papier { background: #fffdf8; color: #2b2550; border-radius: 16px; padding: 14px 18px; margin: 10px 0; border-left: 6px solid #e5662a; }
+.papier-kopf { font-weight: 700; font-family: "Sora", system-ui, sans-serif; font-size: 16px; color: #b8521f; }
+.papier ol { margin: 8px 0 2px; padding-left: 24px; }
+.papier li { margin: 7px 0; font-size: 19px; }
+.papier-frage { font-size: 21px; font-weight: 700; margin: 14px 0 0; }
+.pruefliste { display: grid; gap: 10px; margin: 12px 0; }
+.haken { display: flex; align-items: center; text-align: left; min-height: 52px; padding: 8px 14px; border-radius: 14px; border: 1.5px solid var(--rand); background: var(--flaeche2); color: var(--text); font-size: 17px; }
+.haken span { width: 30px; height: 30px; border-radius: 9px; border: 2px solid var(--leise); margin-right: 12px; flex: none; display: inline-flex; align-items: center; justify-content: center; font-weight: 800; }
+.haken.an { border-color: var(--gut); background: var(--gut-hell); }
+.haken.an span { background: var(--gut); border-color: var(--gut); color: #0b2d25; }
+
+/* Klausur-Camp */
+.camp-held { background: linear-gradient(120deg, #4b3fb0, #7a4bd0); color: #fff; border-radius: 28px; padding: 20px 24px; display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: 16px; box-shadow: var(--schatten); }
+.camp-held h2 { margin: 0 0 4px; font-size: 26px; font-weight: 800; }
+.camp-held p { margin: 0 0 12px; font-size: 17px; max-width: 520px; }
+.camp-held-text { flex: 1; min-width: 240px; }
+.camp-knopf { background: #ffd166; border-color: #ffd166; color: #2b1d00; min-width: 170px; }
+.camp-punkte span { display: inline-flex; align-items: center; justify-content: center; width: 42px; height: 42px; border-radius: 50%; background: rgba(255, 255, 255, .16); font-size: 21px; margin: 0 6px 6px 0; opacity: .75; }
+.camp-punkte span.ok { background: #fff; opacity: 1; }
+.bonus-band { display: inline-block; background: rgba(255, 209, 102, .18); color: var(--tipp); border: 1.5px solid var(--tipp); border-radius: 999px; padding: 6px 16px; font-weight: 700; font-size: 16px; margin: 6px 0; }
+.camp-ziel { background: var(--flaeche); border-radius: 22px; padding: 18px 20px; text-align: center; }
+.camp-ziel h1 { margin-top: 0; }
+.camp-ziel .btn { margin: 8px 0; max-width: 100%; }
+.pfad { list-style: none; margin: 0; padding: 0; }
+.pfad li { position: relative; padding-bottom: 14px; }
+.pfad li:not(:last-child)::after { content: ""; position: absolute; left: 41px; bottom: 0; width: 4px; height: 14px; background: var(--rand); }
+.station { width: 100%; display: flex; align-items: center; text-align: left; min-height: 76px; padding: 12px 16px; border-radius: 20px; border: 2px solid var(--rand); background: var(--flaeche); color: var(--text); }
+.station-icon { width: 50px; height: 50px; border-radius: 50%; background: var(--flaeche2); display: inline-flex; align-items: center; justify-content: center; font-size: 27px; flex: none; margin-right: 14px; }
+.station-text { flex: 1; min-width: 0; }
+.station-text b { display: block; font-family: "Sora", system-ui, sans-serif; font-size: 19px; }
+.station-text .leise { font-size: 15px; }
+.station .pfeil { font-size: 28px; color: var(--leise); margin-left: 8px; }
+.station.ok { border-color: var(--gut); }
+.station.jetzt { border-color: var(--tipp); box-shadow: 0 0 0 4px var(--tipp-hell); }
+.station.boss-station { border-color: var(--akzent); }
+.station:disabled { opacity: .75; cursor: default; }
+.schritte span { display: inline-block; font-size: 14px; color: var(--leise); border: 1px solid var(--rand); border-radius: 999px; padding: 2px 10px; margin: 5px 6px 0 0; }
+.schritte span.ok { color: var(--gut); border-color: var(--gut); }
+.camp .karte h2 { margin-top: 2px; }
+.camp .karte h3, .eltern .karte h3 { font-size: 17px; margin: 14px 0 4px; }
+.koennen { list-style: none; padding: 0; margin: 4px 0; }
+.koennen li { display: flex; align-items: center; padding: 7px 0; border-bottom: 1px solid var(--rand); }
+.koennen li:last-child { border-bottom: 0; }
+.koennen i { width: 16px; height: 16px; border-radius: 50%; border: 2px solid var(--leise); margin-right: 12px; flex: none; }
+.koennen span { flex: 1; }
+.koennen small { color: var(--leise); margin-left: 10px; text-align: right; }
+.koennen .gruen i { background: var(--gut); border-color: var(--gut); } .koennen .gruen small { color: var(--gut); }
+.koennen .gelb i { background: var(--tipp); border-color: var(--tipp); } .koennen .gelb small { color: var(--tipp); }
+.koennen .rot i { background: var(--falsch); border-color: var(--falsch); } .koennen .rot small { color: var(--falsch); }
+.truhe-offen { background: var(--tipp-hell); border: 2px solid var(--tipp); border-radius: 24px; padding: 16px 20px; text-align: center; }
+.truhe-offen .gross-tier { margin: 0 auto; }
+.medaille-gross { font-size: 84px; line-height: 1.1; }
+.punkte-gross { font-size: 20px; } .punkte-gross b { font-family: "Sora", system-ui, sans-serif; font-size: 46px; color: var(--tipp); }
+.punkte-schild { display: flex; justify-content: space-between; color: var(--leise); margin: 0 0 8px; font-size: 16px; }
+.punkte-schild b { color: var(--tipp); }
+.luecken { background: var(--flaeche); border-radius: 18px; padding: 8px 20px 12px; text-align: left; width: 100%; max-width: 560px; }
+.luecken ul { margin: 4px 0; padding-left: 22px; }
+.korrektur { width: 100%; text-align: left; margin-top: 14px; }
+.kor { background: var(--flaeche); border: 1.5px solid var(--rand); border-radius: 16px; margin: 10px 0; }
+.kor summary { display: flex; align-items: center; min-height: 54px; padding: 8px 14px; cursor: pointer; list-style: none; }
+.kor summary::-webkit-details-marker { display: none; }
+.kor summary span:nth-child(2) { flex: 1; }
+.kor-zeichen { width: 32px; height: 32px; border-radius: 50%; display: inline-flex; align-items: center; justify-content: center; font-weight: 800; margin-right: 12px; flex: none; color: #1E1B36; background: var(--falsch); }
+.kor.gut .kor-zeichen { background: var(--gut); } .kor.halb .kor-zeichen { background: var(--tipp); }
+.kor-innen { padding: 0 16px 14px; }
+.kor-innen .fig { max-width: 460px; }
+@supports not (aspect-ratio: 1 / 1) { .camp-held > * + * { margin-left: 12px; } .camp > * + * { margin-top: 12px; } }
+@media (max-width: 700px) {
+  .koennen li { flex-wrap: wrap; }
+  .aufgabe { padding: 16px 12px 20px; }
+  .papier { padding: 12px 14px; } .papier li { font-size: 17px; }
+  .camp-knopf { width: 100%; }
+}
+
+.tipp-knopf { display: block; }
+.tipp-knopf + .tipp-knopf { margin-top: 4px; }

@@ -208,6 +208,8 @@
       case "welche": return ["welche-wahl"];
       case "abstand": return k.art === "parallel" ? ["abstand-parallel"] : ["abstand-wahl", "abstand-zahl"];
     }
+    // Figuren, Spiegeln, Vierecke, Kreise, Papier: figuren.js. «nur» an der Karte schränkt die Modi ein.
+    if (L.FIG && L.FIG.MODI[k.typ]) return k.nur ? k.nur : L.FIG.MODI[k.typ];
     return [];
   }
   // Themen für Plan und Probe: Bonus-Themen nur, wenn es sonst keine gibt
@@ -868,7 +870,10 @@
         t.tipp = t.tipp || `Runde ${b} auf ${Math.round(b / 10) * 10} und schätze. Dann prüfe mit Malnehmen.`;
         break;
       }
-      default: return null;
+      default:
+        if (!L.FIG || !L.FIG.MODI[k.typ]) return null;
+        L.FIG.baue(t, k, modus, r); t.neueZahlen = true;
+        if (k.boss) t.boss = true;
     }
     if (!t.tipp) t.tipp = standardTipp(t);
     if (["teilen", "detektiv", "ueberschlag", "umkehr", "kopf", "sach", "passt", "linie", "lage", "welche", "abstand"].indexOf(k.typ) >= 0) t.neueZahlen = true; // jede Wiederholung mit neuen Zahlen
@@ -927,6 +932,7 @@
         return { ok: false, hinweis };
       }
       case "detektiv": return { ok: a === t.loesung, hinweis: a !== t.loesung && a === "q" ? "Das Ergebnis ist zwar falsch, aber der Fehler passiert schon weiter oben. Geh die Zeilen von oben durch." : "" };
+      case "gitter": case "koord": case "selbst": return L.FIG.check(t, a);
     }
     return { ok: false };
   }
@@ -966,8 +972,10 @@
       fehler: {}, // fachId -> [teilId]
       tage: {}, // "YYYY-MM-DD" -> { sek, aufgaben, richtig, etappen, mission }
       plan: {}, // fachId -> { start, arbeit, titel }
-      proben: {}, // fachId -> [{ datum, prozent, themen }]
+      proben: {}, // fachId -> [{ datum, prozent, themen, punkte, max }] (Punkte nur bei Klassenarbeiten nach Bauplan)
+      camp: {}, // fachId -> { start, training: { themaId: Datum }, medaillen: { themaId: bestes Ergebnis in % }, truhe: Datum }
       einst: { etappe: 6, pauseSek: 30, pause: true, ruhig: false, vorlesen: false, toene: true, probeAnzahl: 12, spieleProTag: 5 },
+      probeOffen: null, // angefangene Prüfung im Klausur-Camp: { fach, thema, specs, i, ergebnisse, datum }
       fach: null,
       lastBackup: null,
       erstellt: null,
@@ -1018,7 +1026,9 @@
       const p = raw.plan[f]; if (!istObj(p)) continue;
       s.plan[f] = { start: gueltigesDatum(p.start) ? p.start : null, arbeit: gueltigesDatum(p.arbeit) ? p.arbeit : null, titel: typeof p.titel === "string" ? p.titel.slice(0, 60) : "" };
     }
-    if (istObj(raw.proben)) for (const f of Object.keys(raw.proben)) if (Array.isArray(raw.proben[f])) s.proben[f] = raw.proben[f].filter((x) => istObj(x) && gueltigesDatum(x.datum)).map((x) => ({ datum: x.datum, prozent: zahl(x.prozent, 0, 0, 100), themen: istObj(x.themen) ? x.themen : {} })).slice(-30);
+    if (istObj(raw.proben)) for (const f of Object.keys(raw.proben)) if (Array.isArray(raw.proben[f])) s.proben[f] = raw.proben[f].filter((x) => istObj(x) && gueltigesDatum(x.datum)).map((x) => { const o = { datum: x.datum, prozent: zahl(x.prozent, 0, 0, 100), themen: istObj(x.themen) ? x.themen : {} }; if (x.max > 0) { o.punkte = zahl(x.punkte, 0, 0); o.max = zahl(x.max, 0, 0); } return o; }).slice(-30);
+    if (L.campMigrate) s.camp = L.campMigrate(raw.camp);
+    { const o = raw.probeOffen; if (istObj(o) && typeof o.fach === "string" && gueltigesDatum(o.datum) && Array.isArray(o.specs) && o.specs.length && o.specs.length < 80 && o.specs.every((x) => istObj(x) && typeof x.teil === "string" && typeof x.modus === "string" && isFinite(x.seed)) && Array.isArray(o.ergebnisse) && o.i >= 0 && o.i <= o.specs.length) s.probeOffen = { fach: o.fach, thema: typeof o.thema === "string" ? o.thema : null, specs: o.specs, i: Math.floor(o.i), ergebnisse: o.ergebnisse, datum: o.datum }; }
     if (istObj(raw.einst)) {
       const e = raw.einst;
       s.einst.etappe = Math.floor(zahl(e.etappe, d.einst.etappe, 3, 12));
@@ -1027,7 +1037,8 @@
       s.einst.spieleProTag = Math.floor(zahl(e.spieleProTag, d.einst.spieleProTag, 0, 20));
       for (const b of ["pause", "ruhig", "vorlesen", "toene"]) if (typeof e[b] === "boolean") s.einst[b] = e[b];
     }
-    if (typeof raw.fach === "string") s.fach = raw.fach;
+    // Version 17: Die Fächer «mathe» (Dividieren) und «geometrie» sind durch das neue Mathe-Fach «figuren» ersetzt
+    if (typeof raw.fach === "string") s.fach = raw.fach === "mathe" || raw.fach === "geometrie" ? "figuren" : raw.fach;
     if (typeof raw.lastBackup === "number" && isFinite(raw.lastBackup)) s.lastBackup = raw.lastBackup;
     if (typeof raw.erstellt === "number" && isFinite(raw.erstellt)) s.erstellt = raw.erstellt;
     s.v = STAND_V;
@@ -1125,7 +1136,7 @@
   // ---------- Plan bis zur Arbeit ----------
   // Feste Verteilung ab dem Starttag: zuerst jedes Thema der Reihe nach, dann gemischte Tage,
   // zwei Tage vorher eine Probe, am Tag davor Wiederholen, am Tag selbst nur Mut machen.
-  function planListe(start, arbeit, themen) {
+  function planListe(start, arbeit, themen, camp) {
     if (!gueltigesDatum(start) || !gueltigesDatum(arbeit)) return [];
     const gesamt = tageBis(start, arbeit);
     if (gesamt < 0) return [];
@@ -1137,6 +1148,8 @@
       const datum = plusTage(start, i), rest = gesamt - i;
       let e;
       if (rest === 0) e = { art: "mut", themen: themen.slice() };
+      // Klausur-Camp: die letzten beiden Tage gehören den Stationen, erst die vordere, dann die hintere Hälfte
+      else if (camp && rest <= 2) { const halb = Math.ceil(themen.length / 2); e = { art: "camp", themen: rest === 2 ? themen.slice(0, halb) : themen.slice(halb) }; }
       else if (rest === 1) e = { art: "wiederholen", themen: themen.slice() };
       else if (rest === 2) e = { art: "probe", themen: themen.slice() };
       else if (i < neuTage) {
@@ -1148,11 +1161,11 @@
     }
     return out;
   }
-  function planTag(start, arbeit, themen, heute) {
+  function planTag(start, arbeit, themen, heute, camp) {
     if (!gueltigesDatum(arbeit)) return { art: "mix", themen: themen.slice(), rest: null, datum: heute };
     const rest = tageBis(heute, arbeit);
     if (rest < 0) return { art: "frei", themen: themen.slice(), rest, datum: heute };
-    const liste = planListe(gueltigesDatum(start) && tageBis(start, heute) >= 0 ? start : heute, arbeit, themen);
+    const liste = planListe(gueltigesDatum(start) && tageBis(start, heute) >= 0 ? start : heute, arbeit, themen, camp);
     return liste.find((e) => e.datum === heute) || { art: "mix", themen: themen.slice(), rest, datum: heute };
   }
   // Die drei Etappen eines Tages
@@ -1161,6 +1174,7 @@
       case "lernen": return [{ titel: "Aufwärmen", art: "wdh", themen: null }, { titel: "Neues entdecken", art: "neu", themen: tag.themen }, { titel: "Festigen", art: "mix", themen: tag.themen }];
       case "probe": return [{ titel: "Aufwärmen", art: "wdh", themen: null }, { titel: "Schwaches stärken", art: "fehler", themen: null }, { titel: "Alles gemischt", art: "mix", themen: null }];
       case "wiederholen": return [{ titel: "Fehlerkiste", art: "fehler", themen: null }, { titel: "Wackliges", art: "wdh", themen: null }, { titel: "Alles gemischt", art: "mix", themen: null }];
+      case "camp": return tag.themen.map((id) => ({ titel: "Training", art: "neu", themen: [id] }));
       case "mut": return [{ titel: "Mutmacher", art: "leicht", themen: null }];
       default: return [{ titel: "Aufwärmen", art: "wdh", themen: null }, { titel: "Üben", art: "mix", themen: tag.themen }, { titel: "Alles gemischt", art: "mix", themen: null }];
     }
@@ -1196,6 +1210,7 @@
       { id: "regenmantel", name: "Regenmantel", icon: "☂️", preis: 145, platz: "koerper" },
       { id: "hoodie", name: "Hoodie", icon: "🧥", preis: 170, platz: "koerper" },
       { id: "pfotenschuhe", name: "Pfotenschuhe", icon: "👟", preis: 190, platz: "pfoten" },
+      { id: "doktorhut", name: "Doktorhut", icon: "🎓", preis: 200, platz: "kopf", bed: { art: "camp", wert: 6 } },
       { id: "krone", name: "Krone", icon: "👑", preis: 270, platz: "kopf", bed: { art: "level", wert: 8 } },
       { id: "medaille", name: "Goldmedaille", icon: "🏅", preis: 300, platz: "orden", bed: { art: "probe", wert: 100 } },
     ],
@@ -1295,6 +1310,7 @@
       case "serie": ist = besteSerie(s); text = `${soll} Tage in Folge geübt`; break;
       case "probe": ist = Object.keys(s.proben).reduce((a, f) => Math.max(a, ...s.proben[f].map((p) => p.prozent)), 0); text = `eine Probe-Arbeit mit ${soll} %`; break;
       case "auftraege": ist = Object.keys(s.auftraege).length; text = `${soll} Challenges geschafft`; break;
+      case "camp": ist = Object.keys(s.camp).reduce((a, f) => Math.max(a, Object.keys(s.camp[f].medaillen).filter((t) => s.camp[f].medaillen[t] >= 60).length), 0); text = "alle 6 Stationen im Camp"; break;
       case "freunde": ist = Object.keys(s.freunde).length; text = `${soll} Hundefreunde`; break;
     }
     return { ist: Math.min(ist, soll), soll, ok: ist >= soll, text };
@@ -1397,10 +1413,11 @@
   }
   const STUFEN = [{ ab: 0, name: "Baby" }, { ab: 300, name: "Klein" }, { ab: 1000, name: "Groß" }, { ab: 2500, name: "Held" }];
   const stufe = (punkte) => { let i = 0; STUFEN.forEach((x, j) => { if (punkte >= x.ab) i = j; }); return i; };
-  // Belohnungen: Münzen nur für Richtiges auf Anhieb, Tokens nur für gute Etappen (mindestens 80 % auf Anhieb)
-  const LOHN = { richtig: 1, spaeter: 0, combo: 5, comboBonus: 1, etappe: 2, mission: 3, probe: 3, auftrag: 5,
+  // Belohnungen: Tokens nur für gute Etappen (mindestens 80 % auf Anhieb). Münzen seit Version 17 deutlich mehr:
+  // 2 statt 1 auf Anhieb, 1 statt 0 nach einem Fehler, dazu mehr für Serien, Etappe, Mission und Probe.
+  const LOHN = { richtig: 2, spaeter: 1, combo: 5, comboBonus: 3, etappe: 5, mission: 10, probe: 10, auftrag: 10,
     punkteRichtig: 10, punkteSpaeter: 3, punkteEtappe: 10, punkteMission: 20, punkteAuftrag: 30, tokenQuote: 0.8,
-    punkteErklaerung: 15, bossMuenzen: 2, punkteBoss: 15, freundGeschenk: 40 };
+    punkteErklaerung: 15, erklaerung: 5, bossMuenzen: 5, punkteBoss: 15, freundGeschenk: 40 };
   // Mitmach-Auftrag erledigt: einmal Münzen, danach nur noch Freude
   function auftragErledigt(s, id, heute) {
     if (s.auftraege[id]) return false;

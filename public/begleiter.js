@@ -119,10 +119,11 @@
     // Auf dem Kopf
     partyhut: `<g transform="rotate(-10 100 40)"><path d="M80 42 L100 -6 L120 42 Z" fill="#5fddbe"/><path d="M86 28 L114 28 M92 14 L108 14" stroke="#ff5fa2" stroke-width="5"/><circle cx="100" cy="-6" r="7" fill="#ffd166"/><path d="M78 42 Q100 50 122 42" stroke="#2b2550" stroke-width="2" fill="none"/></g>`,
     weihnachtsmuetze: `<path d="M62 50 Q66 10 104 8 Q140 10 150 36 Q160 58 168 62" stroke="none" fill="#d62828"/><path d="M62 50 Q66 10 104 8 Q138 12 146 40 L140 50 Z" fill="#d62828"/><path d="M146 40 Q160 56 166 64" stroke="#d62828" stroke-width="10" stroke-linecap="round" fill="none"/><circle cx="168" cy="66" r="9" fill="#fff"/><rect x="56" y="44" width="92" height="14" rx="7" fill="#fff"/>`,
+    doktorhut: `<g transform="rotate(-5 100 36)"><path d="M72 34 L128 34 L126 52 Q100 60 74 52 Z" fill="#2b2550"/><path d="M100 4 L152 26 L100 48 L48 26 Z" fill="#3d3478" stroke="#1d1940" stroke-width="2.5" stroke-linejoin="round"/><circle cx="100" cy="26" r="3.5" fill="#f2c94c"/><path d="M100 26 L140 34 L140 54" stroke="#f2c94c" stroke-width="3" fill="none"/><path d="M135 52 L145 52 L147 68 L133 68 Z" fill="#f2c94c"/></g>`,
     krone: `<path d="M74 34 L78 10 L90 26 L100 6 L110 26 L122 10 L126 34 Z" fill="#f2c94c" stroke="#d4a017" stroke-width="2"/><circle cx="100" cy="24" r="3.5" fill="#e63946"/>`,
   };
   // Reihenfolge beim Zeichnen: Halstuch unten, Krone ganz oben
-  const ZUBEHOER_REIHE = ["pfotenschuhe", "pulli", "hoodie", "regenmantel", "halsband", "halstuch", "fliege", "medaille", "brille", "sonnenbrille", "kopfhoerer", "muetze", "weihnachtsmuetze", "partyhut", "schleife", "blume", "krone"];
+  const ZUBEHOER_REIHE = ["pfotenschuhe", "pulli", "hoodie", "regenmantel", "halsband", "halstuch", "fliege", "medaille", "brille", "sonnenbrille", "kopfhoerer", "muetze", "weihnachtsmuetze", "partyhut", "schleife", "blume", "krone", "doktorhut"];
   const GROESSE = [0.78, 0.88, 1, 1];
 
   function tierSvg(art, o) {
@@ -260,7 +261,7 @@
     kauknochen: `<g transform="rotate(-25 20 20)"><rect x="10" y="17" width="20" height="6" fill="#fbf6ea" stroke="#c9b99a" stroke-width="1"/><circle cx="9" cy="16" r="4.5" fill="#fbf6ea" stroke="#c9b99a"/><circle cx="9" cy="24" r="4.5" fill="#fbf6ea" stroke="#c9b99a"/><circle cx="31" cy="16" r="4.5" fill="#fbf6ea" stroke="#c9b99a"/><circle cx="31" cy="24" r="4.5" fill="#fbf6ea" stroke="#c9b99a"/><rect x="10" y="17.5" width="20" height="5" fill="#fbf6ea"/></g>`,
     kaustange: `<g transform="rotate(-35 20 20)"><rect x="6" y="16" width="28" height="8" rx="4" fill="#b5651d"/><path d="M10 16 L14 24 M16 16 L20 24 M22 16 L26 24 M28 16 L31 22" stroke="#7b3f00" stroke-width="1.6"/></g>`,
   };
-  const KLEIDUNG_AUSSCHNITT = { halsband: "60 114 80 36", schleife: "112 28 44 36", blume: "48 34 30 30", halstuch: "62 116 76 48", brille: "64 68 72 34", muetze: "54 14 116 52", fliege: "80 116 40 28", partyhut: "72 -14 60 66", sonnenbrille: "62 68 76 32", weihnachtsmuetze: "52 4 126 72", pulli: "58 108 84 74", kopfhoerer: "34 12 132 90", regenmantel: "54 110 92 78", hoodie: "58 96 84 86", pfotenschuhe: "32 176 136 26", krone: "70 2 60 36", medaille: "82 118 36 54" };
+  const KLEIDUNG_AUSSCHNITT = { halsband: "60 114 80 36", schleife: "112 28 44 36", blume: "48 34 30 30", halstuch: "62 116 76 48", brille: "64 68 72 34", muetze: "54 14 116 52", fliege: "80 116 40 28", partyhut: "72 -14 60 66", sonnenbrille: "62 68 76 32", weihnachtsmuetze: "52 4 126 72", pulli: "58 108 84 74", kopfhoerer: "34 12 132 90", regenmantel: "54 110 92 78", hoodie: "58 96 84 86", pfotenschuhe: "32 176 136 26", krone: "70 2 60 36", doktorhut: "42 0 114 74", medaille: "82 118 36 54" };
   function ladenIcon(id) {
     if (FUTTER[id]) return `<svg class="laden-bild" viewBox="0 0 40 40" aria-hidden="true">${FUTTER[id]}</svg>`;
     if (KLEIDUNG_AUSSCHNITT[id]) return `<svg class="laden-bild" viewBox="${KLEIDUNG_AUSSCHNITT[id]}" aria-hidden="true">${ZUBEHOER[id]}</svg>`;

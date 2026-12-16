@@ -2,7 +2,7 @@
 // Aufruf: node tools/test-logic.mjs
 import { ladeLogik, pruefer } from "./lade.mjs";
 
-const { L, FAECHER, ctx } = ladeLogik();
+const { L, FAECHER, ctx } = ladeLogik({ archiv: true });
 const ctxWelt = () => ctx.LN_WELT;
 const { ok, ende } = pruefer("Logik");
 const SEEDS = 40;
@@ -265,6 +265,95 @@ function pruefeMathe(fach, teil, t, T) {
   }
 }
 
+// ---------- Figuren (figuren.js): alles aus den angezeigten Angaben nachgerechnet, ohne den Code der App ----------
+const pkt = (s) => [...String(s).matchAll(/([A-Z]'*)?\((\d+)\|(\d+)\)/g)].map((m) => ({ n: m[1] || "", p: [Number(m[2]), Number(m[3])] }));
+const dist = (a, b) => Math.hypot(a[0] - b[0], a[1] - b[1]);
+const nah = (a, b) => Math.abs(a - b) < 1e-6;
+// Spiegeln an der Geraden durch E und F über den Lotfußpunkt (Gleitkomma, anderer Weg als in der App)
+function lotSpiegel(Q, E, F) { const w = Math.atan2(F[1] - E[1], F[0] - E[0]), c = Math.cos(2 * w), s = Math.sin(2 * w), x = Q[0] - E[0], y = Q[1] - E[1]; return [E[0] + c * x + s * y, E[1] + s * x - c * y]; }
+const gleichP = (a, b) => dist(a, b) < 1e-6;
+const ecken4 = (p) => p.map((q, i) => [p[(i + 1) % 4][0] - q[0], p[(i + 1) % 4][1] - q[1]]);
+// Vierecke über Winkel und Längen einordnen
+function namenUnabhaengig(p) {
+  const s = ecken4(p), l = s.map((v) => Math.hypot(...v)), w = s.map((v) => Math.atan2(v[1], v[0]));
+  const par = (a, b) => Math.abs(Math.sin(w[a] - w[b])) < 1e-9, recht = [0, 1, 2, 3].every((i) => Math.abs(Math.cos(w[i] - w[(i + 1) % 4])) < 1e-9), alle = l.every((x) => nah(x, l[0]));
+  const out = []; const p1 = par(0, 2), p2 = par(1, 3);
+  if (recht && alle) out.push("Quadrat"); if (recht) out.push("Rechteck"); if (alle) out.push("Raute"); if (p1 && p2) out.push("Parallelogramm");
+  if ((nah(l[0], l[1]) && nah(l[2], l[3])) || (nah(l[1], l[2]) && nah(l[3], l[0]))) out.push("Drachenviereck"); if (p1 || p2) out.push("Trapez");
+  return out;
+}
+// Symmetrieachsen durch Ausprobieren: alle Richtungen durch den Schwerpunkt und Ecken oder Kantenmitten, Kanten müssen auf Kanten fallen
+function achsenUnabhaengig(p) {
+  const n = p.length, M = [p.reduce((a, q) => a + q[0], 0) / n, p.reduce((a, q) => a + q[1], 0) / n];
+  const kanten = p.map((q, i) => [q, p[(i + 1) % n]]), gleichK = (a, b) => (gleichP(a[0], b[0]) && gleichP(a[1], b[1])) || (gleichP(a[0], b[1]) && gleichP(a[1], b[0]));
+  const kand = p.concat(kanten.map(([a, b]) => [(a[0] + b[0]) / 2, (a[1] + b[1]) / 2])).filter((q) => !gleichP(q, M)).map((q) => ((Math.atan2(q[1] - M[1], q[0] - M[0]) % Math.PI) + Math.PI) % Math.PI);
+  const out = [];
+  for (const w of kand) { const F2 = [M[0] + Math.cos(w), M[1] + Math.sin(w)]; if (out.some((o) => Math.abs(Math.sin(o - w)) < 1e-6)) continue; if (kanten.every((k) => { const b = k.map((q) => lotSpiegel(q, M, F2)); return kanten.some((z) => gleichK(b, z)); })) out.push(w); }
+  return { achsen: out, M };
+}
+const halbeDrehung = (p) => { const n = p.length, M = [p.reduce((a, q) => a + q[0], 0) / n, p.reduce((a, q) => a + q[1], 0) / n]; const K = p.map((q, i) => [q, p[(i + 1) % n]]); return K.every(([a, b]) => K.some(([c, d]) => gleichP([2 * M[0] - a[0], 2 * M[1] - a[1]], c) && gleichP([2 * M[0] - b[0], 2 * M[1] - b[1]], d))); };
+function pruefeFigur(teil, t, T) {
+  const k = teil.karte, g = t.geo || {};
+  for (const b of [t.bild, t.loesungBild]) if (b) ok(/^<svg viewBox="0 0 \d+ \d+"/.test(b) && !/NaN|undefined|Infinity/.test(b), `${T}: Bild ist ein gültiges SVG`);
+  if (t.art === "gitter") {
+    ok(t.schritte.length === t.loesung.length && t.loesung.every((p, i) => p && t.schritte[i].erlaubt.includes(p.join(","))), `${T}: Lösung ist erlaubt`);
+    ok(L.check(t, t.loesung).ok && !L.check(t, t.schritte.map(() => null)).ok, `${T}: Lösung angenommen, leer abgelehnt`);
+    ok(t.schritte.every((s) => s.erlaubt.every((x) => { const [a, b] = x.split(",").map(Number); return a >= 0 && b >= 0 && a <= t.g.X && b <= t.g.Y; })), `${T}: alles liegt im Gitter`);
+    for (const o of [{}, { loesung: true }, { gut: true }]) ok(!/NaN|undefined|Infinity/.test(L.FIG.gitterSvg(t, o.gut ? t.loesung : t.schritte.map((_, i) => (i ? null : t.loesung[0])), o)), `${T}: Zeichnung gültig`);
+    const [ax, ay] = L.FIG.gitterAnteil(t.g, t.loesung[0]); ok(L.FIG.gitterPunkt(t.g, ax + 0.008, ay - 0.008).join() === t.loesung[0].join(), `${T}: Antippen trifft den nächsten Gitterpunkt`);
+    // alle Gitterpunkte durchprobieren: nur die mathematisch richtigen dürfen gelten
+    const alle = []; for (let x = 0; x <= t.g.X; x++) for (let y = 0; y <= t.g.Y; y++) alle.push([x, y]);
+    const nur = (i, f, was) => ok(alle.every((q) => t.schritte[i].erlaubt.includes(q.join(",")) === f(q)), `${T}: genau ${was} gelten`);
+    if (t.modus === "punkt-setzen") { const p = pkt(t.frage)[0].p; nur(0, (q) => gleichP(q, p), "der genannte Punkt"); if (p[0] !== p[1] && p[1] <= t.g.X && p[0] <= t.g.Y) ok(/vertauscht/.test(L.check(t, [[p[1], p[0]]]).hinweis), `${T}: Hinweis bei vertauschten Koordinaten`); }
+    if (t.modus === "punkte-setzen") { const ps = pkt(t.text); ok(ps.length === 4, `${T}: vier Punkte`); ps.forEach((x, i) => { ok(t.schritte[i].name === x.n, `${T}: Reihenfolge`); nur(i, (q) => gleichP(q, x.p), "die genannten Punkte"); }); ok(t.erklaerung.includes(namenUnabhaengig(ps.map((x) => x.p))[0]), `${T}: Figur richtig benannt`); }
+    if (t.modus === "gerade-setzen") { const d = g.g.d, w0 = Math.atan2(d[1], d[0]); ok(t.frage.includes(g.lage), `${T}: Frage nennt die Lage`); nur(0, (q) => !gleichP(q, g.Q) && Math.abs((g.lage === "parallel" ? Math.sin : Math.cos)(Math.atan2(q[1] - g.Q[1], q[0] - g.Q[0]) - w0)) < 1e-9, "die Punkte auf h"); ok(Math.abs(Math.sin(Math.atan2(g.Q[1] - g.g.p[1], g.Q[0] - g.g.p[0]) - w0)) * dist(g.Q, g.g.p) > 1, `${T}: P liegt nicht auf g`); }
+    if (t.modus === "spiegel-eins" || t.modus === "spiegel-figur") g.p.forEach((p, i) => { const z = g.Z ? [2 * g.Z[0] - p[0], 2 * g.Z[1] - p[1]] : lotSpiegel(p, g.g.p, [g.g.p[0] + g.g.d[0], g.g.p[1] + g.g.d[1]]); nur(i, (q) => gleichP(q, z), "die Spiegelpunkte"); ok(t.erklaerung.includes(t.schritte[i].name + "(" + t.loesung[i].join("|") + ")") , `${T}: Erklärung nennt ${t.schritte[i].name}`); });
+    if (t.modus === "achse-setzen") { const A = achsenUnabhaengig(g.p); ok(A.achsen.length >= 1, `${T}: Figur hat eine Achse`); const auf = (q, w) => Math.abs(Math.sin(Math.atan2(q[1] - A.M[1], q[0] - A.M[0]) - w)) * dist(q, A.M) < 1e-6; let gut = true; for (const a of alle) for (const b of alle) if ((a[0] * 7 + a[1] * 3 + b[0] * 5 + b[1]) % 9 === 0 && L.check(t, [a, b]).ok !== (!gleichP(a, b) && A.achsen.some((w) => auf(a, w) && auf(b, w)))) gut = false; ok(gut, `${T}: genau zwei Punkte auf einer Symmetrieachse gelten`); }
+    if (t.modus === "zentrum-setzen") ok(g.p.every((p, i) => gleichP([(p[0] + g.q[i][0]) / 2, (p[1] + g.q[i][1]) / 2], t.loesung[0])) && t.schritte[0].erlaubt.length === 1, `${T}: Z ist die Mitte aller Verbindungen`);
+    if (t.modus === "ergaenze-setzen") { const art = (t.frage.match(/Parallelogramm|Rechteck|Raute|Quadrat/) || [])[0]; ok(namenUnabhaengig(g.p.slice(0, 3).concat([t.loesung[0]]))[0] === art, `${T}: mit D entsteht ${art}`); ok(alle.filter((q) => !g.p.slice(0, 3).some((z) => gleichP(z, q)) && namenUnabhaengig(g.p.slice(0, 3).concat([q])).includes(art)).length === 1, `${T}: nur ein D passt`); }
+    if (t.modus === "kreis-setzen") { const M = pkt(t.frage)[0].p, z = Number(t.frage.match(/= (\d+) cm/)[1]), r = /Durchmesser/.test(t.frage) ? z / 2 : z; nur(0, (q) => gleichP(q, M), "der Mittelpunkt"); nur(1, (q) => nah(dist(q, M), r), "die Punkte auf dem Kreis"); ok(M[0] - r >= 0 && M[1] - r >= 0 && M[0] + r <= t.g.X && M[1] + r <= t.g.Y, `${T}: Kreis passt ins Bild`); }
+    return;
+  }
+  if (t.art === "koord") {
+    const [x, y] = t.loesung; ok(Number.isInteger(x) && Number.isInteger(y) && x >= 0 && y >= 0 && t.name, `${T}: ganze Koordinaten`);
+    ok(L.check(t, { x: String(x), y: " " + y }).ok && !L.check(t, { x: String(x + 1), y: String(y) }).ok && L.check(t, { x: "", y: String(y) }).leer, `${T}: Koordinaten geprüft`);
+    if (x !== y) ok(/Reihenfolge/.test(L.check(t, { x: String(y), y: String(x) }).hinweis), `${T}: Hinweis beim Vertauschen`);
+    if (t.modus === "punkt-lesen") ok(gleichP(g.p, t.loesung), `${T}: gezeichneter Punkt`);
+    if (t.modus === "zentrum-lesen") ok(g.p.every((p, i) => gleichP([(p[0] + g.q[i][0]) / 2, (p[1] + g.q[i][1]) / 2], t.loesung)), `${T}: Z ist die Mitte`);
+  }
+  if (t.modus === "papier") {
+    const txt = t.papier.schritte.join(" "), P0 = {}; pkt(txt).forEach((x) => { P0[x.n] = x.p; });
+    ok(t.papier.schritte.length >= 2 && t.papier.material.length >= 1 && t.loesungBild, `${T}: Schritte, Material und Lösungsbild`);
+    if (k.form !== "weit" && k.form !== "linien" && k.form !== "viereck") { const m = txt.match(/x-Achse bis (\d+), y-Achse bis (\d+)/); ok(m && Object.values(P0).concat(t.art === "koord" ? [t.loesung] : []).every((p) => p[0] <= Number(m[1]) && p[1] <= Number(m[2])) && Number(m[1]) <= 12, `${T}: alles passt ins Koordinatensystem`); }
+    if (t.art === "selbst") { ok(t.liste.length >= 3 && L.check(t, "ja").ok && L.check(t, "fast").fast && !L.check(t, "nein").ok, `${T}: Selbst-Check`); return; }
+    if (k.form === "schnitt") { const d = [P0.B[0] - P0.A[0], P0.B[1] - P0.A[1]], S = t.loesung, w = Math.atan2(S[1] - P0.P[1], S[0] - P0.P[0]) - Math.atan2(d[1], d[0]); ok((/x-Achse\?/.test(t.frage) ? S[1] : S[0]) === 0 && Math.abs((/parallel zu g/.test(txt) ? Math.sin : Math.cos)(w)) < 1e-9, `${T}: Schnittpunkt stimmt`); }
+    if (k.form === "achse") { const n = t.name[0]; ok(gleichP(lotSpiegel(P0[n], P0.E, P0.F), t.loesung), `${T}: Spiegelpunkt stimmt`); ok(/C'/.test(t.frage), `${T}: Frage passt`); }
+    if (k.form === "punkt") { const n = t.name[0]; ok(gleichP([2 * P0.Z[0] - P0[n][0], 2 * P0.Z[1] - P0[n][1]], t.loesung), `${T}: Spiegelpunkt stimmt`); }
+    if (k.form === "schatz") { const b = lotSpiegel(P0.B, P0.E, P0.F); ok(gleichP([2 * P0.Z[0] - b[0], 2 * P0.Z[1] - b[1]], t.loesung), `${T}: Schatz stimmt`); }
+    if (k.form === "diagonalen") { const { A, B, C, D } = P0; ok(gleichP([(A[0] + C[0]) / 2, (A[1] + C[1]) / 2], t.loesung) && gleichP([(B[0] + D[0]) / 2, (B[1] + D[1]) / 2], t.loesung), `${T}: Schnittpunkt der Diagonalen`); }
+    if (k.form === "figur") ok(namenUnabhaengig([P0.A, P0.B, P0.C, P0.D])[0] === t.loesung, `${T}: Figur ${t.loesung}`);
+    if (k.form === "kreis") { const z = Number(txt.match(/(?:Durchmesser|Radius) (\d+) cm/)[1]), r = /Durchmesser/.test(txt) ? z / 2 : z, auf = ["A", "B", "C"].filter((n) => nah(dist(P0[n], P0.M), r)); ok(auf.length === 1 && auf[0] === t.loesung && ["A", "B", "C"].every((n) => n === auf[0] || Math.abs(dist(P0[n], P0.M) - r) > 0.25), `${T}: genau ein Punkt liegt auf dem Kreis`); }
+    if (k.form === "zweikreise") { const a = Number(txt.match(/Durchmesser (\d+) cm/)[1]) / 2, b = Number(txt.match(/Radius (\d+) cm/)[1]), d = dist(P0.P, P0.Q); ok(t.loesung === (d < a + b && d > Math.abs(a - b) ? 2 : 0) && Math.abs(d - a - b) > 0.5 && Math.abs(d - Math.abs(a - b)) > 0.5, `${T}: Zahl der Schnittpunkte`); }
+    return;
+  }
+  switch (t.modus) {
+    case "punkt-wahl": ok(t.loesung === `(${g.p.join("|")})`, `${T}: Koordinaten stimmen`); break;
+    case "achsenlaenge": { const ps = pkt(t.text); ok(t.loesung === Math.max(...ps.map((x) => x.p[/x-Achse/.test(t.frage) ? 0 : 1])), `${T}: größte Koordinate`); break; }
+    case "folge-wahl": { const w = {}; const z = t.text.replace("Es gilt: ", "").split(" und ").map((x) => x.split(" ")); w[z[0][0]] = 0; z.forEach(([a, s, b]) => { w[b] = (w[a] + (s === "⊥" ? 90 : 0)) % 180; }); const [, a, b] = t.frage.match(/liegen (\w) und (\w)/); ok(t.loesung.startsWith(`${a} ${w[a] === w[b] ? "∥" : "⊥"} ${b}`), `${T}: Lage aus den Winkeln`); break; }
+    case "spiegel-fehler": { const soll = g.p.map((p) => (g.Z ? [2 * g.Z[0] - p[0], 2 * g.Z[1] - p[1]] : lotSpiegel(p, g.g.p, [g.g.p[0] + g.g.d[0], g.g.p[1] + g.g.d[1]]))); const f = soll.map((z, i) => (gleichP(z, g.q[i]) ? "" : "ABC"[i])).filter(Boolean); ok(f.length <= 1 && t.loesung === (f.length ? f[0] + "' ist falsch" : "Alles ist richtig"), `${T}: Fehler stimmt (${f})`); break; }
+    case "achsen-zaehlen": ok(Number(t.loesung) === achsenUnabhaengig(g.p).achsen.length, `${T}: Zahl der Symmetrieachsen`); break;
+    case "achse-wahl": { const A = achsenUnabhaengig(g.p).achsen, r = g.linien.map((d) => A.some((w) => Math.abs(Math.sin(Math.atan2(d[1], d[0]) - w)) < 1e-6)); ok(r.filter(Boolean).length === 1 && "abc"[r.indexOf(true)] === t.loesung && g.linien.length === 3, `${T}: genau eine Gerade ist Symmetrieachse`); break; }
+    case "symart-wahl": { const a = achsenUnabhaengig(g.p).achsen.length > 0, z = halbeDrehung(g.p); ok(t.loesung === (a && z ? "achsen- und punktsymmetrisch" : a ? "nur achsensymmetrisch" : z ? "nur punktsymmetrisch" : "keins von beiden"), `${T}: Symmetrie stimmt`); break; }
+    case "viereck-wahl": ok(namenUnabhaengig(g.p)[0] === t.loesung, `${T}: genauester Name`); break;
+    case "viereck-namen": ok(namenUnabhaengig(g.p).slice().sort().join() === t.loesung.slice().sort().join() && t.loesung.length >= 2, `${T}: alle Namen`); break;
+    case "kreisname-wahl": ok(["Radius", "Durchmesser", "Mittelpunkt", "Kreislinie"][g.teil] === t.loesung, `${T}: Teil des Kreises`); break;
+    case "kreislage-bild": case "kreislage-kopf": { const [M, A] = pkt(t.text).map((x) => x.p), r = Number(t.text.match(/r = (\d+) cm/)[1]), d = dist(M, A); ok(t.loesung === (nah(d, r) ? "auf dem Kreis" : d < r ? "innerhalb des Kreises" : "außerhalb des Kreises"), `${T}: Lage von A`); break; }
+    case "kreis-rechnen": { const z = Number(t.text.match(/= ([\d,]+) /)[1].replace(",", ".")); ok(nah(t.loesung, /Durchmesser\?/.test(t.frage) ? 2 * z : z / 2) && L.check(t, String(t.loesung).replace(".", ",")).ok, `${T}: Radius und Durchmesser`); break; }
+    case "punkt-lesen": case "zentrum-lesen": break;
+    default: ok(false, `${T}: ungeprüfte Aufgabenart ${t.modus}`);
+  }
+}
+
 // ---------- Unabhängige Nachrechnung jeder Aufgabe ----------
 // Erwartete Lösung direkt aus den Inhalten, ohne den Code des Generators.
 function erwartet(fach, teil, modus, t) {
@@ -301,7 +390,8 @@ for (const fach of FAECHER) {
     ok(JSON.stringify(t) === JSON.stringify(L.makeTask(fach, teil.id, modus, seed)), `${T}: gleicher Startwert, gleiche Aufgabe`);
     ok(t.frage && t.tipp && t.erklaerung, `${T}: Frage, Tipp und Erklärung vorhanden`);
     const e = erwartet(fach, teil, modus, t);
-    if (L.TYPEN.indexOf(teil.karte.typ) >= L.TYPEN.indexOf("linie")) pruefeGeo(teil, t, T);
+    if (L.FIG.MODI[teil.karte.typ]) pruefeFigur(teil, t, T);
+    else if (L.TYPEN.indexOf(teil.karte.typ) >= L.TYPEN.indexOf("linie")) pruefeGeo(teil, t, T);
     else if (L.TYPEN.indexOf(teil.karte.typ) >= L.TYPEN.indexOf("teilen")) pruefeMathe(fach, teil, t, T);
     if (e !== undefined) ok(JSON.stringify(t.loesung) === JSON.stringify(e), `${T}: Lösung stimmt mit Inhalt (${JSON.stringify(t.loesung)} statt ${JSON.stringify(e)})`);
     switch (t.art) {
@@ -324,7 +414,9 @@ for (const fach of FAECHER) {
         if (modus === "begriff-wahl") ok(!t.optionen.some((o) => o !== t.loesung && L.norm(o) === L.norm(t.loesung)), `${T}: kein doppelter Begriff`);
         break;
       }
+      case "gitter": case "koord": case "selbst": break; // oben in pruefeFigur
       case "mehr": {
+        if (!teil.karte.gruppen) { ok(L.check(t, t.loesung).ok && !L.check(t, t.optionen).ok && !L.check(t, t.loesung.slice(1)).ok, `${T}: genau die passenden Namen`); break; }
         const g = teil.karte.gruppen[t.gruppe];
         ok(t.loesung.every((x) => g.includes(x)), `${T}: alle Lösungen gehören zu ${t.gruppe}`);
         ok(t.optionen.filter((x) => !t.loesung.includes(x)).every((x) => !g.includes(x)), `${T}: keine richtige Antwort fehlt in der Lösung`);
@@ -461,7 +553,7 @@ for (const roh of [null, undefined, "kaputt", 42, [], { muenzen: "abc" }, { fort
 // ---------- Laden für den Hund, Hundefreunde ----------
 {
   const zub = L.SHOP.zubehoer, zim = L.SHOP.hund.zimmer;
-  ok(zub.length === 17 && zim.length === 20, `doppelt so viel im Laden (${zub.length} Outfit-Teile, ${zim.length} Zimmer-Sachen)`);
+  ok(zub.length === 18 && zim.length === 20, `doppelt so viel im Laden (${zub.length} Outfit-Teile, ${zim.length} Zimmer-Sachen)`);
   ok(new Set(zub.map((d) => d.id)).size === zub.length && new Set(zim.map((d) => d.id)).size === zim.length, "jede Sache nur einmal im Laden");
   ok(zub.every((d) => d.platz) && zub.every((d) => d.preis >= 20) && zim.every((d) => d.preis >= 15), "jedes Outfit-Teil hat eine Körperstelle, nichts ist geschenkt (seit Version 15 günstiger)");
   const summe = zub.concat(zim).reduce((a, d) => a + d.preis, 0) + L.FREUNDE.reduce((a, f) => a + f.preis, 0);
@@ -508,7 +600,7 @@ for (const roh of [null, undefined, "kaputt", 42, [], { muenzen: "abc" }, { fort
   for (let n = 1; n < 30; n++) ok(L.level(L.levelStart(n)) === n && L.level(L.levelStart(n + 1) - 1) === n, `Level ${n} beginnt genau bei ${L.levelStart(n)} XP`);
   ok(L.rang(1) === "Rookie" && L.rang(3) === "Explorer" && L.rang(9) === "Pro" && L.rang(20) === "Legend", "Ränge");
   ok(L.tokenNoetig(6) === 5 && L.tokenNoetig(8) === 7 && L.tokenNoetig(4) === 4, "Token: 80 % auf Anhieb (5 von 6)");
-  ok(L.LOHN.richtig === 1 && L.LOHN.spaeter === 0, "Münzen nur für Richtiges auf Anhieb");
+  ok(L.LOHN.richtig === 2 && L.LOHN.spaeter === 1, "seit Version 17: 2 Münzen auf Anhieb, 1 nach einem Fehler");
   const s = L.defaults(); const H = "2026-11-17";
   ok(!L.spielStart(s, "run", H).ok && L.spielStart(s, "run", H).grund === "tokens", "ohne Token kein Spiel");
   s.tokens = 9; s.einst.spieleProTag = 2;
@@ -615,6 +707,54 @@ for (const fach of FAECHER) {
   ok(kaputt.raum === "wohn" && !("korb" in kaputt.aufgestellt) && kaputt.aufgestellt.ball === "" && kaputt.aufgestellt.napf === "spiel", "kaputte Raumangaben werden repariert");
   const k = L.defaults(); k.muenzen = 999; k.raum = "schlaf";
   ok(L.kaufe(k, "korb").ok && L.raumVon(k, "korb") === "schlaf", "Gekauftes erscheint in dem Raum, in dem der Hund gerade ist");
+}
+
+// ---------- Klausur-Camp ----------
+{
+  const f = FAECHER.find((x) => x.camp), H = "2026-12-16", A = "2026-12-18";
+  ok(f && f.themen.length === 6 && f.themen.every((t) => t.erklaerung && t.kann && t.pruefung), "Camp-Fach mit sechs Themen, Erklärung, Können und Prüfung");
+  const kannIds = f.themen.flatMap((t) => t.kann.map((k) => k.id));
+  for (const th of f.themen) {
+    for (const k of th.karten) if (k.typ !== "auftrag") ok(th.kann.some((x) => x.id === k.kann), `${k.id}: gehört zu einer Fähigkeit des Themas`);
+    for (const k of th.kann) ok(th.karten.filter((x) => x.kann === k.id).length >= 2, `${k.id}: mindestens zwei Aufgaben zu «${k.text}»`);
+    for (const x of th.pruefung) { const t = L.teilById(f, x.k); ok(t && t.thema === th.id && L.modi(t.karte).includes(x.m) && x.p >= 1, `${th.id}: Prüfungsaufgabe ${x.k}/${x.m} gibt es`); }
+    ok(th.pruefung.filter((x) => x.a).length >= 2 && th.pruefung.some((x) => x.m === "papier"), `${th.id}: kommt in der Klassenarbeit vor, mit Zeichnen auf Papier`);
+  }
+  ok(new Set(kannIds).size === kannIds.length, "Fähigkeiten eindeutig");
+  const ka = L.buildPruefung(f, { seed: 5 }), ch = L.buildPruefung(f, { seed: 5, thema: "kreise" });
+  ok(f.themen.every((t) => ka.some((x) => L.teilById(f, x.teil).thema === t.id)) && ka.every((x) => L.makeTask(f, x.teil, x.modus, x.seed)) && ka.reduce((a, x) => a + x.max, 0) >= 30, "Klassenarbeit deckt alle Themen ab");
+  ok(ch.length >= 4 && ch.every((x) => L.teilById(f, x.teil).thema === "kreise"), "Prüfungs-Check bleibt im Thema");
+  ok(L.pruefPunkte({ ok: true }, 3) === 3 && L.pruefPunkte({ fast: true }, 3) === 1 && L.pruefPunkte({ richtig: [true, true, false] }, 3) === 2 && L.pruefPunkte({ ok: false }, 3) === 0, "Teilpunkte");
+  ok(L.bonusFaktor(f, A, H) === 2 && L.bonusFaktor(f, A, A) === 2 && L.bonusFaktor(f, A, "2026-12-19") === 1 && L.bonusFaktor(f, A, "2026-12-01") === 1 && L.bonusFaktor(FAECHER[0], A, H) === 1 && L.bonusFaktor(f, null, H) === 1, "Klausur-Bonus nur im Camp-Fach und nur vor der Arbeit");
+  // Plan: Mittwoch Stationen 1 bis 3, Donnerstag 4 bis 6, Freitag Mutmacher
+  const ids = f.themen.map((t) => t.id), p1 = L.planTag(H, A, ids, H, true), p2 = L.planTag(H, A, ids, "2026-12-17", true), p3 = L.planTag(H, A, ids, A, true);
+  ok(p1.art === "camp" && p1.themen.join() === ids.slice(0, 3).join() && p2.themen.join() === ids.slice(3).join() && p3.art === "mut", "Plan im Camp");
+  ok(L.etappenFuer(p1).length === 3 && L.etappenFuer(p2).every((e, i) => e.themen[0] === ids[3 + i]), "Mission im Camp: drei Trainings");
+  const s = L.defaults(); s.tier = { art: "hund", name: "X" };
+  ok(L.campStarten(s, f.id, H) && s.muenzen === L.LOHN.campStart && s.tokens === L.LOHN.campStartTokens && !L.campStarten(s, f.id, H) && s.muenzen === L.LOHN.campStart, "Startgeschenk nur einmal");
+  ok(JSON.stringify(L.campSchritt(s, f)) === JSON.stringify({ art: "erklaerung", thema: ids[0] }), "nächster Schritt: Erklärung");
+  s.gesehen[f.id + "/" + ids[0]] = H; ok(L.campSchritt(s, f).art === "training", "dann Training");
+  L.campTraining(s, f.id, ids[0], H); ok(L.campSchritt(s, f).art === "check", "dann Prüfungs-Check");
+  let m = s.muenzen, tk = s.tokens;
+  let r = L.campCheck(s, f.id, ids[0], 40, 2); ok(!r.geschafft && s.muenzen === m + 10 && s.tokens === tk && L.campSchritt(s, f).art === "check", "unter 60 %: Bronze, Station bleibt offen");
+  r = L.campCheck(s, f.id, ids[0], 70, 2); ok(r.geschafft && r.medaille === "silber" && s.muenzen === m + 24 && s.tokens === tk + 1 && L.campSchritt(s, f).thema === ids[1], "ab 60 %: Silber, nur der Unterschied in Münzen, ein Token");
+  r = L.campCheck(s, f.id, ids[0], 90, 2); ok(r.medaille === "gold" && s.muenzen === m + 40, "Gold");
+  r = L.campCheck(s, f.id, ids[0], 50, 2); ok(r.muenzen === 0 && L.campStand(s, f.id).medaillen[ids[0]] === 90, "eine Medaille geht nie verloren");
+  ok(L.campTruhe(s, f, H) === null && L.kaufe(Object.assign(L.defaults(), { muenzen: 999 }), "doktorhut").grund === "bedingung", "Truhe und Doktorhut erst nach allen Stationen");
+  for (const id of ids.slice(1)) L.campCheck(s, f.id, id, 85, 2);
+  ok(L.campFertig(s, f) === 6 && L.campSchritt(s, f).art === "truhe", "alle Stationen: die Truhe wartet");
+  m = s.muenzen; r = L.campTruhe(s, f, H); ok(r.hut && s.muenzen === m + 100 && s.traegt.includes("doktorhut") && L.campTruhe(s, f, H) === null, "Truhe: Münzen und Doktorhut, nur einmal");
+  ok(L.campSchritt(s, f).art === "probe", "danach die Probe-Klassenarbeit");
+  s.proben[f.id] = [{ datum: H, prozent: 70, themen: { geraden: 90, kreise: 40, vierecke: 60 }, punkte: 30, max: 43 }]; ok(JSON.stringify(L.campSchritt(s, f)) === JSON.stringify({ art: "ueben", thema: "kreise" }), "nach der Probe: das schwächste Thema");
+  s.probeOffen = { fach: f.id, thema: null, specs: ka, i: 3, ergebnisse: [null, { teil: ka[1].teil, punkte: 1, max: 2 }], datum: H };
+  ok(JSON.stringify(L.migrate(JSON.parse(JSON.stringify(s)))) === JSON.stringify(s), "Camp, Probe mit Punkten und angefangene Prüfung überstehen Speichern und Laden");
+  const alt = L.migrate({ muenzen: 77, fach: "mathe", fortschritt: { mathe: { "m-d3": { box: 4, sterne: 2, n: 6, ok: 5, reihe: 3, last: "2026-12-01" } }, geometrie: {} }, camp: { x: 5, figuren: { medaillen: { geraden: 500, kreise: "x" }, training: { geraden: "gestern" } } }, probeOffen: { fach: "figuren", specs: "x" } });
+  ok(alt.fach === "figuren" && alt.muenzen === 77 && alt.fortschritt.mathe["m-d3"].sterne === 2 && alt.camp.figuren.medaillen.geraden === 100 && !("kreise" in alt.camp.figuren.medaillen) && alt.probeOffen === null, "alter Stand: Münzen und Sterne bleiben, das Fach führt zum neuen Mathe, kaputte Camp-Daten werden repariert");
+  // Ampel
+  const a = L.defaults(), K = () => L.koennen(a, f).find((x) => x.id === "k12").stufe;
+  ok(K() === "offen", "Ampel: noch nicht geübt"); L.record(a, f.id, "f-senkrecht", false, H); ok(K() === "rot", "Ampel rot");
+  for (let i = 0; i < 2; i++) L.record(a, f.id, "f-senkrecht", true, H); ok(K() === "gelb", "Ampel gelb: eine Aufgabe reicht nicht für Grün");
+  for (let i = 0; i < 2; i++) L.record(a, f.id, "f-parallel", true, H); ok(K() === "gruen", "Ampel grün");
 }
 
 ende();

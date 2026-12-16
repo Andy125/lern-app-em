@@ -16,6 +16,7 @@ Die App läuft auf dem iPad eines Kindes. Ein Fehler, der den Spielstand löscht
    ```
    npm test
    node tools/e2e.mjs
+   node tools/e2e-camp.mjs
    node tools/e2e-speicher.mjs
    node tools/e2e-geraete.mjs
    node tools/test-offline.mjs

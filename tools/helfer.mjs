@@ -43,6 +43,21 @@ async function tippe(page, t, nr) {
   else await page.click(sel);
 }
 
+// Auf einen Gitterpunkt tippen, so wie mit dem Finger
+export async function tippeGitter(page, t, p) {
+  await page.locator("[data-act=gitter]").scrollIntoViewIfNeeded();
+  const b = await page.locator("[data-act=gitter]").boundingBox();
+  const [x, y] = await page.evaluate(([g, p]) => window.LN.FIG.gitterAnteil(g, p), [t.g, p]);
+  await page.mouse.click(b.x + x * b.width, b.y + y * b.height);
+}
+// Nach einer Prüfung: gezeichnete Aufgaben selbst korrigieren
+export async function korrigiere(page, wert = "ja") {
+  for (let k = 0; k < 20 && (await ansicht(page)) === "probe-korrektur"; k++) {
+    if (wert === "ja") for (const b of await page.locator("[data-act=kor-haken]").all()) await b.click();
+    await page.click(`[data-act=kor][data-arg=${wert}]`);
+  }
+}
+
 export async function loese(page, { probe = false } = {}) {
   const t = await aufgabe(page);
   const pruef = probe ? "[data-act=probe-weiter]" : "[data-act=pruefen]";
@@ -66,6 +81,18 @@ export async function loese(page, { probe = false } = {}) {
       }
       await page.click(pruef); break;
     case "schreiben": case "zahl": await page.fill("#eingabe", String(t.loesung)); await page.click(pruef); break;
+    case "koord": await page.fill("#eingabe", String(t.loesung[0])); await page.fill("#eingabe-y", String(t.loesung[1])); await page.click(pruef); break;
+    case "gitter": {
+      // schon Richtiges bleibt stehen: nur die offenen Punkte tippen
+      const da = await page.evaluate(() => window.__LN.ui().runde.antwort.map(Boolean));
+      for (let i = 0; i < t.loesung.length; i++) if (!da[i]) await tippeGitter(page, t, t.loesung[i]);
+      await page.click(pruef); break;
+    }
+    case "selbst":
+      if (probe) { await page.click(pruef); break; }
+      await page.click("[data-act=selbst-zeigen]");
+      for (let i = 0; i < t.liste.length; i++) await page.click(`[data-act=haken][data-arg="${i}"]`);
+      await page.click("[data-act=selbst][data-arg=ja]"); break;
     case "division": await loeseDivision(page); break;
     case "ergebnis": await page.fill("#eingabe", String(t.loesung.q)); await page.fill("#eingabe-rest", t.loesung.r ? String(t.loesung.r) : ""); await page.click(pruef); break;
     case "detektiv": await page.click(`[data-act=zeile][data-arg="${t.loesung}"]`); if (probe) await page.click(pruef); break;
@@ -116,6 +143,14 @@ export async function falsch(page) {
     }
     case "schreiben": await page.fill("#eingabe", "Quatschwort"); await page.click("[data-act=pruefen]"); break;
     case "zahl": await page.fill("#eingabe", String(t.loesung + 7)); await page.click("[data-act=pruefen]"); break;
+    case "koord": await page.fill("#eingabe", String(t.loesung[0] + 1)); await page.fill("#eingabe-y", String(t.loesung[1])); await page.click("[data-act=pruefen]"); break;
+    case "gitter": {
+      const i = await page.evaluate(() => window.__LN.ui().runde.antwort.findIndex((x) => !x));
+      const andere = []; for (let x = 0; x <= t.g.X; x++) for (let y = 0; y <= t.g.Y; y++) if (!t.schritte.some((s) => s.erlaubt.includes(x + "," + y))) andere.push([x, y]);
+      for (let k = i; k < t.schritte.length; k++) if (!(await page.evaluate((k) => window.__LN.ui().runde.antwort[k], k))) await tippeGitter(page, t, andere[k]);
+      await page.click("[data-act=pruefen]"); break;
+    }
+    case "selbst": await page.click("[data-act=selbst-zeigen]"); await page.click("[data-act=selbst][data-arg=nein]"); break;
     case "ergebnis": await page.fill("#eingabe", String(t.loesung.q + 7)); await page.click("[data-act=pruefen]"); break;
     case "detektiv": { const z = await page.evaluate(() => [...document.querySelectorAll("[data-act=zeile]:not([disabled])")].map((b) => b.dataset.arg)); await page.click(`[data-act=zeile][data-arg="${z.find((x) => x !== t.loesung)}"]`); break; }
     case "division": {

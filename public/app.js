@@ -184,7 +184,7 @@
   function heutigerPlan(f) {
     const a = arbeitInfo(f);
     if (a.datum && !a.start) { const p = S.plan[f.id] || (S.plan[f.id] = { start: null, arbeit: null, titel: "" }); p.start = heute(); speichern(); a.start = p.start; }
-    const p = L.planTag(a.start, a.datum, L.planThemen(f).map((t) => t.id), heute());
+    const p = L.planTag(a.start, a.datum, L.planThemen(f).map((t) => t.id), heute(), f.camp);
     // Ohne Datum: ein Thema nach dem anderen, bis es halbwegs sitzt (dann das nächste)
     if (!a.datum) { const fokus = L.planThemen(f).find((t) => L.bereitschaft(S, f, t.id) < 60); if (fokus) return Object.assign({}, p, { art: "lernen", themen: [fokus.id] }); }
     return p;
@@ -203,6 +203,7 @@
     switch (p.art) {
       case "lernen": return "Heute neu: " + th;
       case "mix": return "Heute: alles gemischt üben";
+      case "camp": return "Training: " + th;
       case "probe": return "Heute: Probe-Arbeit und Schwaches stärken";
       case "wiederholen": return "Heute: in Ruhe wiederholen";
       case "mut": return "Heute ist die Arbeit. Eine kurze Mutmacher-Runde!";
@@ -230,6 +231,11 @@
     }
     return { etappen, haupt: h, neben: n, knapp };
   }
+  // Klausur-Camp: das Fach mit Camp, wenn die Arbeit in den nächsten zwei Wochen ist
+  const campFach = () => FAECHER.find((f) => f.camp) || null;
+  function campAktiv() { const f = campFach(); if (!f) return null; const a = arbeitInfo(f), d = a.datum ? L.tageBis(heute(), a.datum) : null; return d != null && d >= 0 && d <= 14 ? { f, d, titel: a.titel } : null; }
+  const faktor = (f) => L.bonusFaktor(f, arbeitInfo(f).datum, heute());
+  const MEDAILLE = { gold: "🥇", silber: "🥈", bronze: "🥉" };
   const fachKurz = (id) => { const f = fachById(id); return f ? (f.kurz || f.name) : ""; };
 
   // ================= Zustand der Oberfläche =================
@@ -275,14 +281,15 @@
     const fertig = t.mission;
     const kiste = (S.fehler[f.id] || []).length;
     // Countdown für jede anstehende Arbeit, die nächste zuerst
-    const countdown = FAECHER.map((x) => ({ x, a: arbeitInfo(x) })).filter((o) => o.a.datum && L.tageBis(heute(), o.a.datum) >= 0)
-      .sort((u, v) => L.tageBis(heute(), u.a.datum) - L.tageBis(heute(), v.a.datum)).slice(0, 2).map(({ a }) => {
+    const countdown = FAECHER.map((x) => ({ x, a: arbeitInfo(x) })).filter((o) => o.a.datum && L.tageBis(heute(), o.a.datum) >= 0 && !(campAktiv() && o.x.camp)) // das Camp zeigt seine Tage selbst
+     
+      .sort((u, v) => L.tageBis(heute(), u.a.datum) - L.tageBis(heute(), v.a.datum)).slice(0, 2).map(({ x, a }) => {
         const d = L.tageBis(heute(), a.datum);
-        return d > 1 ? `Noch <b>${d} Tage</b> bis «${esc(a.titel)}»` : d === 1 ? `Morgen ist «${esc(a.titel)}». Heute nur in Ruhe wiederholen.` : `Heute ist «${esc(a.titel)}». Du hast gut geübt, du schaffst das!`;
+        return d > 1 ? `Noch <b>${d} Tage</b> bis «${esc(a.titel)}»` : d === 1 ? `Morgen ist «${esc(a.titel)}». ${x.camp ? "Heute die letzten Stationen, dann Tasche packen." : "Heute nur in Ruhe wiederholen."}` : `Heute ist «${esc(a.titel)}». Du hast gut geübt, du schaffst das!`;
       }).join("<br>");
     const mehrere = new Set(etappen.map((e) => e.fach)).size > 1 || FAECHER.length > 1;
     const hp = m.haupt.p, hf = m.haupt.f;
-    const kurzPlan = { lernen: () => `Neues zu «${(hp.themen || []).map((id) => themaName(hf, id)).join(", ")}»`, mix: () => "alles gemischt üben", probe: () => "Probe-Arbeit und Schwaches stärken", wiederholen: () => "in Ruhe wiederholen" }[hp.art];
+    const kurzPlan = { lernen: () => `Neues zu «${(hp.themen || []).map((id) => themaName(hf, id)).join(", ")}»`, mix: () => "alles gemischt üben", probe: () => "Probe-Arbeit und Schwaches stärken", wiederholen: () => "in Ruhe wiederholen", camp: () => `drei Trainings im Klausur-Camp (${(hp.themen || []).map((id) => themaName(hf, id)).join(", ")})` }[hp.art];
     const missionText = !mehrere || !kurzPlan ? esc(planText(hf, hp))
       : (m.neben && etappen[0].fach !== hf.id ? `Zum Aufwärmen ${esc(fachKurz(etappen[0].fach))}, dann ` : "") + esc(fachKurz(hf.id) + ": " + kurzPlan());
     const punkte = etappen.map((e, i) => `<span class="etappe-punkt${fertig || i < t.etappen ? " fertig" : ""}" title="${esc(e.titel)}">${fertig || i < t.etappen ? "✓" : i + 1}</span>`).join("");
@@ -304,6 +311,7 @@
         ${serie > 1 ? `<div class="streak" aria-label="${serie} Tage in Folge geübt">🔥 ${serie}</div>` : ""}
       </section>
       ${countdown ? `<p class="countdown">${countdown}</p>` : ""}
+      ${campHeld()}
       <section class="mission">
         <div><h2>${fertig ? "Mission geschafft" : "Mission"}</h2>
         <p>${fertig ? `Für heute erledigt. Bonus-Runde für mehr XP: ${missionText}` : missionText}</p>
@@ -368,7 +376,7 @@
     const s = R.specs[R.i];
     R.task = L.makeTask(rf(), s.teil, s.modus, s.seed);
     if (!R.task) return naechsteAufgabe();
-    R.versuche = 0; R.status = "offen"; R.antwort = startAntwort(R.task); R.wahl = null; R.falsch = []; R.tippOffen = false; R.hinweis = ""; R.bossBonus = false;
+    R.versuche = 0; R.status = "offen"; R.antwort = startAntwort(R.task); R.wahl = null; R.falsch = []; R.tippOffen = false; R.hinweis = ""; R.bossBonus = false; R.fest = []; R.aufgedeckt = false; R.haken = [];
     R.div = R.task.art === "division" ? { pos: 0, eingabe: "", fehlerHier: 0, hinweis: "", geholfen: false, combo: 0 } : null;
     ui.ansicht = "runde"; letzteAktion = Date.now();
     render();
@@ -381,6 +389,8 @@
       case "paare": return {};
       case "mehr": return [];
       case "ergebnis": return { q: "", r: "" };
+      case "koord": return { x: "", y: "" };
+      case "gitter": return t.schritte.map(() => null);
       default: return "";
     }
   }
@@ -402,6 +412,7 @@
     if (t.art === "reihe") R.antwort = R.antwort.map((x, i) => (r.richtig[i] ? x : null));
     if (t.art === "luecke") R.antwort = R.antwort.map((x, i) => (r.richtig[i] ? x : null));
     if (t.art === "paare") { const neu = {}; for (const l of Object.keys(R.antwort)) if (!r.falsch.includes(l)) neu[l] = R.antwort[l]; R.antwort = neu; R.wahl = null; }
+    if (t.art === "gitter") { R.antwort = R.antwort.map((x, i) => (r.richtig[i] ? x : null)); R.fest = r.richtig.slice(); }
     if (t.art === "mehr") { R.falsch = r.falsch; R.antwort = R.antwort.filter((x) => !r.falsch.includes(x)); R.fehlt = r.fehlt.length > 0; }
     if (R.versuche >= maxVersuche(t)) zeigeLoesung(pick(LOESUNG));
     else { R.status = "tipp"; R.text = pick(FAST); }
@@ -415,10 +426,12 @@
     R.serie = erster ? R.serie + 1 : 0;
     // Auf Anhieb zählt nur bei den Aufgaben der Etappe, nicht bei den wiederholten
     if (erster && !(R.specs[R.i] && R.specs[R.i].nochmal)) R.ersteRichtig++;
+    const fk = faktor(f); // Klausur-Bonus: doppelt bis zur Arbeit
     let m = erster ? L.LOHN.richtig : L.LOHN.spaeter;
     if (erster && R.serie > 0 && R.serie % L.LOHN.combo === 0) m += L.LOHN.comboBonus;
-    if (erster && t.boss) { m += L.LOHN.bossMuenzen; S.punkte += L.LOHN.punkteBoss; R.bossBonus = true; }
-    S.muenzen += m; S.punkte += erster ? L.LOHN.punkteRichtig : L.LOHN.punkteSpaeter;
+    if (erster && t.boss) { m += L.LOHN.bossMuenzen; S.punkte += L.LOHN.punkteBoss * fk; R.bossBonus = true; }
+    m *= fk;
+    S.muenzen += m; S.punkte += (erster ? L.LOHN.punkteRichtig : L.LOHN.punkteSpaeter) * fk;
     T.aufgaben++; T.richtig++;
     R.lob = R.versuche === 0 ? pick(LOB) : pick(LOB_SPAETER);
     R.exakt = !r || r.exakt !== false;
@@ -434,6 +447,16 @@
     R.status = "loesung"; R.text = text;
     tag().aufgaben++;
     if (R.nochmal < 2) { R.nochmal++; R.specs.push({ teil: t.teil, modus: t.modus, seed: zufall(), nochmal: true }); }
+  }
+  // Zeichenaufgabe auf Papier, selbst geprüft: Ehrlich prüfen lohnt sich, auch wenn noch nicht alles passt.
+  function selbstFertig(wert) {
+    const R = ui.runde, t = R.task, f = rf(); if (R.status !== "offen" || !R.aufgedeckt) return;
+    if (wert === "ja") return belohneRichtig(!R.tippOffen, null);
+    zeitBuchen(); L.record(S, f.id, t.teil, false, heute()); R.serie = 0; R.versuche = 1;
+    if (wert === "fast") { belohneRichtig(false, null); R.lob = "Ehrlich geprüft. Beim nächsten Mal passt es ganz."; render(); return; }
+    const m = L.LOHN.spaeter * faktor(f);
+    S.muenzen += m; tag().aufgaben++; R.status = "loesung"; R.text = "Gut, dass du ehrlich bist.";
+    speichern(); render(); plusAnzeigen("+" + m);
   }
   // Rechen-Werkstatt: jede Eingabe wird sofort geprüft. Nach zwei Fehlern an derselben Stelle trägt die App die
   // richtige Zahl ein und erklärt sie. Auf Anhieb zählt nur eine Rechnung ganz ohne Fehler und ohne Tipp.
@@ -471,15 +494,17 @@
     const anzahl = R.anzahl || R.specs.length;
     const quote = anzahl ? R.ersteRichtig / anzahl : 0;
     const b = { quote, ersteRichtig: R.ersteRichtig, anzahl, muenzen: 0, xp: 0, tokens: 0, noetig: L.tokenNoetig(anzahl) };
-    if (quote >= 0.5) { S.muenzen += L.LOHN.etappe; }
-    if (quote >= 0.8) { S.punkte += L.LOHN.punkteEtappe; }
+    const ef = rf(), fk = faktor(ef), ee = R.etappen[R.nr];
+    if (quote >= 0.5) { S.muenzen += L.LOHN.etappe * fk; }
+    if (quote >= 0.8) { S.punkte += L.LOHN.punkteEtappe * fk; }
+    if (ef.camp && ee && ee.themen && ee.themen.length === 1) { L.campTraining(S, ef.id, ee.themen[0], heute()); R.station = ee.themen[0]; }
     if (R.ersteRichtig >= b.noetig && R.typ !== "kiste") { S.tokens += 1; b.tokens += 1; }
     // Zusatzaufgaben (Bonus-Themen): mit mindestens der Hälfte auf Anhieb sofort ein Freispiel
     if (istZusatz(R) && quote >= 0.5) { S.freispiele = Math.min(20, (S.freispiele || 0) + 1); b.freispiel = 1; }
     const missionFertig = R.mission && R.nr + 1 >= R.etappen.length;
     if (R.mission) {
       const T = tag(); T.etappen = Math.max(T.etappen, R.nr + 1);
-      if (missionFertig) { T.mission = true; S.muenzen += L.LOHN.mission; S.punkte += L.LOHN.punkteMission; S.tokens += 1; b.tokens += 1; b.freund = L.freundschaftsTag(S, heute()); }
+      if (missionFertig) { T.mission = true; S.muenzen += L.LOHN.mission * fk; S.punkte += L.LOHN.punkteMission * fk; S.tokens += 1; b.tokens += 1; b.freund = L.freundschaftsTag(S, heute()); }
     }
     b.muenzen = S.muenzen - R.muenzenStart; b.xp = S.punkte - R.xpStart;
     R.belohnung = b;
@@ -655,11 +680,16 @@
   function aufgabeHtml(t, R, probe) {
     const fertig = !probe && (R.status === "richtig" || R.status === "loesung");
     const loes = !probe && R.status === "loesung";
-    let h = `<div class="frage-zeile"><h2 class="frage">${t.boss ? `<span class="boss">Boss-Level</span> ` : ""}${esc(t.frage)}</h2>${t.art === "division" && !probe ? `<button class="vorlesen" data-act="div-hilfe" aria-label="Wie ging das noch mal?">?</button>` : ""}<button class="vorlesen" data-act="vorlesen" aria-label="Vorlesen">🔊</button></div>`;
+    let h = `<div class="frage-zeile"><h2 class="frage">${t.boss ? `<span class="boss">Boss-Level</span> ` : ""}${esc(t.papier && t.art !== "selbst" ? "Zeichne auf Papier" : t.frage)}</h2>${t.art === "division" && !probe ? `<button class="vorlesen" data-act="div-hilfe" aria-label="Wie ging das noch mal?">?</button>` : ""}<button class="vorlesen" data-act="vorlesen" aria-label="Vorlesen">🔊</button></div>`;
     if (t.text && t.art !== "division") h += `<p class="aufgaben-text${t.art === "wahr" ? " satz" : ""}"${t.textSprache === "en" ? ' lang="en"' : ""}>${esc(t.text)}${t.textSprache === "en" && t.modus === "en-de-wahl" ? ` <button class="vorlesen klein inline" data-act="sag-en" data-arg="${esc(t.text)}" aria-label="Englisch anhören">🔊</button>` : ""}</p>`;
     if (t.fig) h += figHtml(t, R, probe);
-    if (t.bild) h += `<figure class="fig geo-fig">${t.bild}</figure>`;
+    if (t.papier) h += papierHtml(t);
+    if (t.loesungBild && fertig) h += `<figure class="fig geo-fig">${t.loesungBild}</figure>`;
+    else if (t.bild) h += `<figure class="fig geo-fig">${t.bild}</figure>`;
     switch (t.art) {
+      case "gitter": h += gitterHtml(t, R, probe, fertig, loes); break;
+      case "koord": h += koordHtml(t, R, probe, fertig, loes); break;
+      case "selbst": h += selbstHtml(t, R, probe, fertig); break;
       case "wahl": case "wahr": {
         const opts = t.art === "wahr" ? [[true, "Stimmt"], [false, "Stimmt nicht"]] : t.optionen.map((o) => [o, o]);
         h += `<div class="optionen${t.lang || opts.some((o) => String(o[1]).length > 28) ? " lang" : ""}${t.art === "wahr" ? " zwei" : ""}">` + opts.map(([wert, text], i) => {
@@ -749,6 +779,36 @@
     }
     return h;
   }
+  // ---------- Zeichnen im Gitter, Koordinaten, Papier ----------
+  function papierHtml(t) {
+    return `<section class="papier"><div class="papier-kopf">✏️ ${esc(["Heft oder Blatt", "Bleistift"].concat(t.papier.material).join(", "))}</div><ol>${t.papier.schritte.map((x) => `<li>${esc(x)}</li>`).join("")}</ol></section>${t.art !== "selbst" ? `<p class="papier-frage">${esc(t.frage)}</p>` : ""}`;
+  }
+  function gitterHtml(t, R, probe, fertig, loes) {
+    const ant = R.antwort, offen = t.schritte.findIndex((_, i) => !ant[i]), voll = offen < 0, n = t.schritte.length;
+    let h = `<figure class="fig geo-fig gitter-fig${fertig ? "" : " aktiv"}">${L.FIG.gitterSvg(t, ant, { loesung: loes, gut: fertig && !loes, attr: fertig ? "" : 'data-act="gitter"' })}</figure>`;
+    if (fertig) return h;
+    const name = voll ? "" : t.schritte[offen].name;
+    h += `<p class="gitter-info" role="status">${voll ? "Passt alles? Dann prüfen. Zum Ändern tippst du einen Punkt noch einmal an." : name ? `Tippe auf das Gitter: <b>${esc(name)}</b>${n > 1 ? ` (${offen + 1} von ${n})` : ""}` : n > 1 ? `Tippe Punkt ${offen + 1} von ${n} an.` : "Tippe einen Punkt an."}</p>`;
+    return h + pruefKnopf(probe, voll);
+  }
+  function koordHtml(t, R, probe, fertig, loes) {
+    const a = loes ? { x: t.loesung[0], y: t.loesung[1] } : R.antwort || {};
+    const feld = (id, wert, wort) => `<input id="${id}" class="eingabe zahlfeld${loes ? " loesung" : ""}" inputmode="numeric" pattern="[0-9]*" autocomplete="off" autocorrect="off" spellcheck="false" enterkeyhint="done" value="${esc(wert == null ? "" : wert)}" ${fertig ? "disabled" : ""} aria-label="${wort}">`;
+    return `<form class="koord-felder" onsubmit="return false"><b>${esc(t.name)} (</b>${feld("eingabe", a.x, "x-Koordinate")}<b>|</b>${feld("eingabe-y", a.y, "y-Koordinate")}<b>)</b></form>` + (fertig ? "" : pruefKnopf(probe, true));
+  }
+  const koordLesen = () => { const x = document.getElementById("eingabe"), y = document.getElementById("eingabe-y"); return { x: x ? x.value : "", y: y ? y.value : "" }; };
+  // Selbst-Check: erst zeichnen, dann Lösungsbild und Prüfliste. «Alles passt» geht erst, wenn jeder Punkt abgehakt ist.
+  function pruefliste(t, haken, act) {
+    return `<figure class="fig geo-fig">${t.loesungBild}</figure><p class="leise klein">So kann es aussehen (verkleinert). Deine Zeichnung darf anders liegen.</p>
+      <div class="pruefliste">${t.liste.map((x, i) => `<button class="haken${haken[i] ? " an" : ""}" data-act="${act}" data-arg="${i}" aria-pressed="${!!haken[i]}"><span>${haken[i] ? "✓" : ""}</span>${esc(x)}</button>`).join("")}</div>`;
+  }
+  function selbstHtml(t, R, probe, fertig) {
+    if (fertig) return "";
+    if (probe) return pruefKnopf(true, true).replace(">Weiter<", ">Fertig gezeichnet<");
+    if (!R.aufgedeckt) return `<div class="knopfzeile"><button class="btn haupt" data-act="selbst-zeigen">Fertig gezeichnet, Lösung ansehen</button></div>`;
+    const alle = t.liste.every((_, i) => R.haken[i]);
+    return `${pruefliste(t, R.haken, "haken")}<p><b>Prüf ehrlich mit dem Geodreieck:</b></p><div class="knopfzeile"><button class="btn haupt" data-act="selbst" data-arg="ja" ${alle ? "" : "disabled"}>Alles passt genau</button><button class="btn" data-act="selbst" data-arg="fast">Kleine Abweichung</button><button class="btn leise-btn" data-act="selbst" data-arg="nein">Übe ich noch mal</button></div>`;
+  }
   // Buchstabenvergleich: Buchstaben, die anders waren, werden unterstrichen
   function vergleich(ein, ziel) {
     const a = String(ein || "").trim().replace(/^(der|die|das) /i, "");
@@ -767,6 +827,8 @@
       case "wahr": l = `Richtig ist: <b>${t.loesung ? "Stimmt" : "Stimmt nicht"}</b>`; break;
       case "tippen": l = `Hier ist es, grün markiert.`; break;
       case "ergebnis": case "division": l = `Richtig ist: <b>${esc(L.divText(t.div.a, t.div.b))} = ${esc(L.ergebnisText(t.loesung.q, t.loesung.r))}</b>`; break;
+      case "koord": l = `Richtig ist: <b>${esc(t.name)}(${t.loesung[0]}|${t.loesung[1]})</b>`; break;
+      case "gitter": l = `Die Lösung ist grün eingezeichnet.`; break;
       case "detektiv": l = `Der Fehler steckt in der grün markierten Zeile.`; break;
       default: l = "";
     }
@@ -782,15 +844,16 @@
     if (R.status === "tipp") {
       unten = `<div class="rueck tipp" role="status"><b>${esc(R.text)}</b>${R.hinweis ? `<p>${esc(R.hinweis)}</p>` : ""}<p>💡 ${esc(t.tipp)}</p>${t.art === "mehr" && R.fehlt ? `<p>Es fehlt noch etwas.</p>` : ""}</div>`;
     } else if (R.status === "richtig") {
-      const mathe = t.art === "division" || t.art === "ergebnis";
+      const mathe = t.art === "division" || t.art === "ergebnis" || t.neueZahlen;
       const stempel = R.perfekt ? `<span class="stempel">Perfekt</span>` : "";
-      const boss = R.bossBonus ? `<p class="boss-bonus">Boss besiegt! +${L.LOHN.bossMuenzen} Extra-Münzen und ${L.LOHN.punkteBoss} XP</p>` : "";
+      const boss = R.bossBonus ? `<p class="boss-bonus">Boss besiegt! +${L.LOHN.bossMuenzen * faktor(rf())} Extra-Münzen und ${L.LOHN.punkteBoss * faktor(rf())} XP</p>` : "";
       unten = `<div class="rueck gut" role="status">${stempel}<b>${esc(R.lob)}</b>${(R.versuche > 0 || mathe) && t.erklaerung ? `<p>${esc(t.erklaerung)}</p>` : ""}${boss}${hoeren}${warum}<button class="btn haupt" data-act="weiter" autofocus>Weiter</button></div>`;
     } else if (R.status === "loesung") {
-      unten = `<div class="rueck loesung" role="status"><b>${esc(R.text)}</b>${loesungKasten(t) ? `<p>${loesungKasten(t)}${t.art === "schreiben" && R.antwort ? vergleich(R.antwort, t.loesung) : ""}</p>` : ""}${hoeren}${t.erklaerung ? `<p>${esc(t.erklaerung)}</p>` : ""}${t.art === "ergebnis" ? `<div class="loesungs-rechnung">${rechnungHtml(divLayout(t))}</div>` : ""}${t.merk ? `<p class="merk">🧠 Merkhilfe: ${esc(t.merk)}</p>` : ""}${warum}<p class="leise klein">${t.neueZahlen ? "Gleich kommt so eine Aufgabe noch einmal, mit neuen Zahlen." : "Diese Aufgabe kommt gleich noch einmal."}</p><button class="btn haupt" data-act="weiter">Verstanden, weiter</button></div>`;
+      unten = `<div class="rueck loesung" role="status"><b>${esc(R.text)}</b>${loesungKasten(t) ? `<p>${loesungKasten(t)}${t.art === "schreiben" && R.antwort ? vergleich(R.antwort, t.loesung) : ""}</p>` : ""}${hoeren}${t.erklaerung ? `<p>${esc(t.erklaerung)}</p>` : ""}${t.art === "ergebnis" ? `<div class="loesungs-rechnung">${rechnungHtml(divLayout(t))}</div>` : ""}${t.merk ? `<p class="merk">🧠 Merkhilfe: ${esc(t.merk)}</p>` : ""}${warum}<p class="leise klein">${t.art === "selbst" ? "So eine Aufgabe kommt bald wieder." : t.neueZahlen ? "Gleich kommt so eine Aufgabe noch einmal, mit neuen Zahlen." : "Diese Aufgabe kommt gleich noch einmal."}</p><button class="btn haupt" data-act="weiter">Verstanden, weiter</button></div>`;
     } else if (R.status === "offen" && t.tipp && t.art !== "wahr" && !(t.art === "division" && t.stufe === 0)) {
       unten = `<button class="tipp-knopf" data-act="tipp-zeigen">${R.tippOffen ? "💡 " + esc(t.tipp) : "💡 Ich brauche einen Tipp"}</button>`;
     }
+    if (t.papier && R.status === "offen" && !R.aufgedeckt) unten += `<button class="tipp-knopf" data-act="papier-spaeter">📒 Gerade kein Heft da? Andere Aufgabe nehmen</button>`;
     return `${rundeKopf()}<main class="aufgabe art-${t.art}">${aufgabeHtml(t, R, false)}${unten}</main>`;
   }
 
@@ -801,6 +864,7 @@
       ${(() => { const ef = fachById(e.fach) || fach(); return `<h1>${esc(titel)}</h1><p class="untertitel">${FAECHER.length > 1 ? esc(ef.icon + " " + (ef.kurz || ef.name)) + ": " : ""}${esc(e.titel)}${e.themen ? ": " + esc(e.themen.map((id) => themaName(ef, id)).join(", ")) : ""}</p>
       ${e.themen && e.themen.length === 1 && e.art === "neu" ? warumBox(ef.themen.find((t) => t.id === e.themen[0])) : (() => { const fk = fakt(ef, e.themen, R.nr + L.tageBis("2026-01-01", heute())); return fk ? `<p class="fakt"><b>Fun Fact:</b> ${esc(fk)}</p>` : ""; })()}`; })()}
       <p class="leise">${e.n || S.einst.etappe} Aufgaben. ${e.art !== "kiste" ? `Mit ${L.tokenNoetig(e.n || S.einst.etappe)} auf Anhieb richtig gibt es einen Token.` : ""}</p>
+      ${faktor(fachById(e.fach) || fach()) > 1 ? `<p class="bonus-band">✨ Klausur-Bonus: doppelte Münzen und doppelte XP</p>` : ""}
       ${(() => {
         const ef = fachById(e.fach) || fach();
         const th = e.themen && e.themen.length === 1 ? ef.themen.find((x) => x.id === e.themen[0]) : null;
@@ -852,9 +916,17 @@
       ${mission ? `<p class="leise">Heute ${T.richtig} Aufgaben richtig. Die Mission bringt einen Token extra.</p>` : ""}
       ${b && b.freund ? (() => { const f = L.freund(b.freund.id); return `<div class="freund-herz"><span class="freund-mini">${TIER.freundSvg(f, { mood: "jubel" })}</span><div><b>${b.freund.herzen === 5 ? `Ihr seid beste Freunde! ${esc(f.name)} bringt dir ${b.freund.geschenk} Münzen mit.` : `${esc(f.name)} freut sich: Freundschaft wächst!`}</b>${herzen(b.freund.herzen)}</div></div>`; })() : ""}
       ${b && b.freispiel ? `<p class="freispiel-text">Zusatzaufgabe geschafft! Du darfst sofort spielen.</p><button class="btn haupt gross" data-act="spielhalle">🎮 Jetzt spielen</button>` : b && istZusatz(R) ? `<p class="regel">Für ein Freispiel brauchst du mindestens die Hälfte auf Anhieb richtig. Probier's gleich noch mal!</p>` : ""}
-      ${S.tokens && !(b && b.freispiel) ? `<button class="btn haupt gross" data-act="spielhalle">Zur Spielhalle</button>` : ""}
+      ${campWeiter(R, mission)}
+      ${S.tokens && !(b && b.freispiel) ? `<button class="btn${campWeiter(R, mission) ? "" : " haupt gross"}" data-act="spielhalle">Zur Spielhalle</button>` : ""}
       <button class="btn${S.tokens || (b && b.freispiel) ? "" : " haupt gross"}" data-act="tier">Zu ${esc(tierName())}</button>
       <button class="btn leise-btn" data-act="heim">Zur Startseite</button></main>`;
+  }
+
+  // Nach einem Training im Camp: gleich weiter zum Prüfungs-Check, sonst zurück zur Übersicht
+  function campWeiter(R, mission) {
+    const c = campAktiv(); if (!c) return "";
+    if (!mission && R.station && rf() === c.f) return `<button class="btn haupt gross" data-act="check-los" data-arg="${esc(R.station)}">🎯 Jetzt der Prüfungs-Check</button><button class="btn" data-act="camp">Zum Klausur-Camp</button>`;
+    return mission ? `<button class="btn haupt gross" data-act="camp">Weiter im Klausur-Camp</button>` : "";
   }
 
   // ================= Frei üben, Lernkarten =================
@@ -902,8 +974,13 @@
         case "teilen": { const t = L.makeTask(f, k.id, "teilen-ergebnis", 7); return `<div class="lernkarte"><b>${esc(k.titel)}</b><p class="leise">Beispiel</p><div class="karten-rechnung">${rechnungHtml(divLayout(t))}</div><p>${esc(t.erklaerung)}</p></div>`; }
         case "detektiv": { const t = L.makeTask(f, k.id, "detektiv", 7); const zs = {}; t.zeilen.forEach((id) => { zs[id] = id === t.loesung ? "richtig" : ""; }); return `<div class="lernkarte"><b>${esc(k.titel)}</b><p class="leise">Beispiel-Fall: Der Fehler ist grün markiert.</p><div class="karten-rechnung">${rechnungHtml(t.layout, { zeilen: zs, zeilenAktiv: false })}</div><p>${esc(t.erklaerung)}</p></div>`; }
         case "linie": case "lage": case "welche": case "abstand": { const t = L.makeTask(f, k.id, L.modi(k)[0], 7); return `<div class="lernkarte"><b>${esc(k.titel)}</b><p class="leise">Beispiel: ${esc(t.frage)}</p><figure class="fig geo-fig">${t.bild}</figure><p>${esc(t.erklaerung)}</p></div>`; }
+        case "papier": { const t = L.makeTask(f, k.id, "papier", 7); return `<div class="lernkarte"><b>${esc(k.titel)}</b><p class="leise">Beispiel</p><ol>${t.papier.schritte.map((x) => `<li>${esc(x)}</li>`).join("")}</ol><figure class="fig geo-fig">${t.loesungBild}</figure><p>${esc(t.erklaerung)}</p></div>`; }
         case "ueberschlag": case "umkehr": case "kopf": case "sach": case "passt": { const t = L.makeTask(f, k.id, L.modi(k)[0], 7); return `<div class="lernkarte"><b>${esc(k.titel)}</b><p class="leise">Beispiel</p><p>${esc((k.typ === "sach" ? [t.text, t.frage] : [t.frage, t.text]).filter(Boolean).join(" "))}</p><p>${esc(t.erklaerung)}</p></div>`; }
         case "bild": return `<div class="lernkarte bildkarte"><b>${esc(k.titel || "")}</b><figure class="fig"><svg viewBox="${esc(k.viewBox)}">${k.svg}${k.marken.map((m) => `<g class="marke markiert"><circle cx="${m.x}" cy="${m.y}" r="13"/><text x="${m.x}" y="${m.y + 5}" text-anchor="middle">${m.nr}</text></g>`).join("")}</svg></figure><ol class="legende">${k.marken.slice().sort((a, b) => a.nr - b.nr).map((m) => `<li value="${m.nr}">${esc(m.begriff)}</li>`).join("")}</ol>${k.merk ? `<p class="merk">🧠 ${esc(k.merk)}</p>` : ""}</div>`;
+      }
+      if (L.FIG && L.FIG.MODI[k.typ]) {
+        const t = L.makeTask(f, k.id, L.modi(k)[0], 7), bild = t.loesungBild || (t.art === "gitter" ? L.FIG.gitterSvg(t, null, { loesung: true }) : t.bild);
+        return `<div class="lernkarte"><b>${esc(k.titel)}</b><p class="leise">Beispiel: ${esc([t.frage, t.text].filter(Boolean).join(" "))}</p>${bild ? `<figure class="fig geo-fig">${bild}</figure>` : ""}<p>${esc(t.erklaerung)}</p></div>`;
       }
       return "";
     }
@@ -940,8 +1017,8 @@
   function erklaerungenSeite() {
     const f = fach();
     return `${kopf("So geht's", true)}<main class="liste">
-      <p class="leise">Kurze Erklärungen mit Bildern und Beispielen. Am Ende wartet ein Check: Schaffst du ihn auf Anhieb, gibt es ${L.LOHN.punkteErklaerung} XP.</p>
-      ${f.themen.filter((th) => th.erklaerung).map((th) => { const ok = S.gesehen[erklKey(f, th)]; return `<button class="thema-karte${ok ? " geschafft" : ""}" data-act="erkl" data-arg="${esc(f.id + ":" + th.id)}"><span class="icon">${esc(th.icon || "📘")}</span><span class="name">${esc(th.name)}</span><span class="leise">${ok ? "✓ Check geschafft" : th.erklaerung.length + " Folien, +" + L.LOHN.punkteErklaerung + " XP"}</span></button>`; }).join("")}
+      <p class="leise">Kurze Erklärungen mit Bildern und Beispielen. Am Ende wartet ein Check: Schaffst du ihn auf Anhieb, gibt es ${L.LOHN.punkteErklaerung * faktor(f)} XP und ${L.LOHN.erklaerung * faktor(f)} Münzen.</p>
+      ${f.themen.filter((th) => th.erklaerung).map((th) => { const ok = S.gesehen[erklKey(f, th)]; return `<button class="thema-karte${ok ? " geschafft" : ""}" data-act="erkl" data-arg="${esc(f.id + ":" + th.id)}"><span class="icon">${esc(th.icon || "📘")}</span><span class="name">${esc(th.name)}</span><span class="leise">${ok ? "✓ Check geschafft" : th.erklaerung.length + " Folien, +" + L.LOHN.punkteErklaerung * faktor(f) + " XP"}</span></button>`; }).join("")}
     </main>`;
   }
   const checkOptionen = (th, c) => L.R(L.hash(th.id + "|check")).shuffle([c.antwort].concat(c.falsch));
@@ -962,7 +1039,7 @@
     if (fo.check) {
       const c = fo.check;
       h += `<div class="erkl-check"><h2>${esc(c.frage)}</h2><div class="optionen">${checkOptionen(th, c).map((o, j) => `<button class="option${C.falsch.includes(o) ? " falsch" : ""}${C.ok && o === c.antwort ? " richtig" : ""}" data-act="erkl-check" data-arg="${j}" ${C.ok || C.falsch.includes(o) ? "disabled" : ""}>${esc(o)}</button>`).join("")}</div>`;
-      if (C.ok) h += `<div class="rueck gut" role="status"><b>${C.xp ? "Check geschafft! +" + C.xp + " XP" : "Richtig!"}</b>${c.erklaerung ? `<p>${esc(c.erklaerung)}</p>` : ""}${!C.xp && C.falsch.length ? `<p class="leise klein">XP gibt es, wenn der Check auf Anhieb klappt. Versuch es später noch mal.</p>` : ""}</div>`;
+      if (C.ok) h += `<div class="rueck gut" role="status"><b>${C.xp ? "Check geschafft! +" + C.xp + " XP und +" + C.muenzen + " Münzen" : "Richtig!"}</b>${c.erklaerung ? `<p>${esc(c.erklaerung)}</p>` : ""}${!C.xp && C.falsch.length ? `<p class="leise klein">XP gibt es, wenn der Check auf Anhieb klappt. Versuch es später noch mal.</p>` : ""}</div>`;
       else if (C.falsch.length) h += `<div class="rueck tipp" role="status"><b>Noch nicht.</b><p>Blättere ruhig zurück und schau noch mal nach.</p></div>`;
       h += `</div>`;
     }
@@ -974,7 +1051,22 @@
   function erklAktuell() { const f = fachById(ui.fachId) || fach(); const th = f.themen.find((x) => x.id === ui.thema) || f.themen[0]; return { f, th, fo: (th.erklaerung || [])[ui.folie || 0] }; }
 
   // ================= Probe-Arbeit =================
+  // Zwei Arten: gemischte Probe (alle Fächer) und Prüfung nach Bauplan mit Punkten (Fächer mit «pruefung», Klausur-Camp).
+  const hatPruefung = (f) => f.themen.some((t) => t.pruefung && t.pruefung.length);
+  const offenePruefung = (f) => { const o = S.probeOffen; return o && o.fach === f.id && (o.i < o.specs.length || o.ergebnisse.some((e) => e && e.offen)) && o.specs.every((x) => L.teilById(f, x.teil)) ? o : null; };
   function probeStart() {
+    const f = fach();
+    if (hatPruefung(f)) {
+      const specs = L.buildPruefung(f, { seed: 1 }), max = specs.reduce((a, x) => a + x.max, 0), o = offenePruefung(f), fk = faktor(f);
+      return `${kopf("Probe-Klassenarbeit", true)}<main class="mitte">
+        <div class="gross-tier">${TIER.tierSvg(S.tier.art, { stufe: L.stufe(S.punkte), traegt: S.traegt })}</div>
+        <h1>Probe-Klassenarbeit</h1>
+        <p>${specs.length} Aufgaben, ${max} Punkte, ungefähr 45 Minuten. Wie in der echten Arbeit: ohne Tipps, mit Zeichnen auf Papier.</p>
+        <p><b>Leg bereit:</b> Papier, spitzer Bleistift, Geodreieck, Zirkel.</p>
+        <p class="leise">Du kannst jederzeit Pause machen und später weiterschreiben. Am Ende siehst du deine Punkte, jede Lösung und was du noch üben kannst.</p>
+        <p class="bonus-band">🎁 Bis zu ${(L.LOHN.probe + 20) * fk} Münzen extra und 2 Tokens ab 80 %</p>
+        ${o && !o.thema ? `<button class="btn haupt gross" data-act="probe-weitermachen">Weiterschreiben (Aufgabe ${Math.min(o.i + 1, o.specs.length)} von ${o.specs.length})</button><button class="btn" data-act="probe-los">Neu anfangen</button>` : `<button class="btn haupt gross" data-act="probe-los">Heft raus, los geht's</button>`}</main>`;
+    }
     const n = S.einst.probeAnzahl;
     return `${kopf("Probe-Arbeit", true)}<main class="mitte">
       <div class="gross-tier">${TIER.tierSvg(S.tier.art, { stufe: L.stufe(S.punkte), traegt: S.traegt })}</div>
@@ -983,59 +1075,131 @@
       <p class="leise">Wenn du etwas nicht weißt, tippe auf «Überspringen». Die Aufgabe kommt am Ende noch einmal.</p>
       <button class="btn haupt gross" data-act="probe-los">Probe starten</button></main>`;
   }
+  function pruefungStarten(f, thema) {
+    const specs = L.buildPruefung(f, { seed: zufall(), thema }); if (!specs.length) return;
+    ui = { ansicht: "probe", runde: { typ: "probe", plan: true, pruefThema: thema || null, specs, i: -1, ergebnisse: [], etappen: [{ titel: "Prüfung" }], nr: 0, fachId: f.id, start: Date.now() } };
+    probeNaechste(); window.scrollTo(0, 0);
+  }
+  function pruefungFortsetzen() {
+    const f = fach(), o = offenePruefung(f); if (!o) return;
+    ui = { ansicht: "probe", runde: { typ: "probe", plan: true, pruefThema: o.thema, specs: o.specs.slice(), i: o.i - 1, ergebnisse: o.ergebnisse.slice(), etappen: [{ titel: "Prüfung" }], nr: 0, fachId: f.id, start: Date.now() } };
+    probeNaechste(); window.scrollTo(0, 0);
+  }
   function probeNaechste() {
     const P = ui.runde;
     P.i++;
-    if (P.i >= P.specs.length) return probeFertig();
+    // Prüfungen nach Bauplan nach jeder Aufgabe sichern, damit eine Pause nichts kostet
+    if (P.plan) { S.probeOffen = { fach: P.fachId, thema: P.pruefThema, specs: P.specs, i: P.i, ergebnisse: P.ergebnisse, datum: heute() }; speichern(); }
+    if (P.i >= P.specs.length) return P.ergebnisse.some((e) => e && e.offen) ? korrekturStarten() : probeFertig();
     const s = P.specs[P.i];
     P.task = L.makeTask(rf(), s.teil, s.modus, s.seed);
-    P.antwort = startAntwort(P.task); P.wahl = null; P.status = "offen"; P.falsch = [];
-    render();
+    P.antwort = startAntwort(P.task); P.wahl = null; P.status = "offen"; P.falsch = []; P.fest = [];
+    render(); window.scrollTo(0, 0);
     if (S.einst.vorlesen) vorlesen();
   }
   function probeAntwort(skip) {
-    const P = ui.runde, t = P.task;
+    const P = ui.runde, t = P.task, s = P.specs[P.i], max = s.max || 1;
+    const eintrag = (o) => Object.assign({ teil: t.teil, thema: t.thema, modus: s.modus, seed: s.seed, max, punkte: 0, ok: false }, o);
     if (skip) {
-      const s = P.specs[P.i];
       if (!s.nochmal) { P.specs.push(Object.assign({}, s, { nochmal: true })); P.ergebnisse[P.i] = null; }
-      else P.ergebnisse[P.i] = { teil: t.teil, thema: t.thema, ok: false };
+      else P.ergebnisse[P.i] = eintrag({ leer: true });
       return probeNaechste();
     }
     let a = P.antwort;
     if (t.art === "schreiben" || t.art === "zahl") { const el = document.getElementById("eingabe"); a = el ? el.value : ""; }
     if (t.art === "ergebnis") a = ergebnisLesen();
+    if (t.art === "koord") a = koordLesen();
+    if (t.art === "selbst") { P.ergebnisse[P.i] = eintrag({ offen: true }); return probeNaechste(); }
     const r = L.check(t, a);
-    P.ergebnisse[P.i] = { teil: t.teil, thema: t.thema, ok: !!r.ok };
+    P.ergebnisse[P.i] = eintrag({ ok: !!r.ok, punkte: L.pruefPunkte(r, max), antwort: a });
     probeNaechste();
   }
+  // Am Schluss: gezeichnete Aufgaben mit Lösungsbild und Prüfliste selbst korrigieren
+  function korrekturStarten() { const P = ui.runde; P.kor = P.ergebnisse.findIndex((e) => e && e.offen); P.haken = []; ui.ansicht = "probe-korrektur"; render(); window.scrollTo(0, 0); }
+  function probeKorrektur() {
+    const P = ui.runde, e = P.ergebnisse[P.kor], t = L.makeTask(rf(), e.teil, e.modus, e.seed), alle = t.liste.every((_, i) => P.haken[i]);
+    return `<header class="kopf runde-kopf"><div class="runde-info"><div class="runde-titel">Zum Schluss korrigierst du deine Zeichnung selbst</div></div></header>
+      <main class="aufgabe"><h2 class="frage">${esc(t.frage)}</h2>${pruefliste(t, P.haken, "kor-haken")}
+      <p><b>Prüf ehrlich mit dem Geodreieck. Mehr als 1 mm daneben zählt als Fehler.</b></p>
+      <div class="knopfzeile"><button class="btn haupt" data-act="kor" data-arg="ja" ${alle ? "" : "disabled"}>Alles passt (${e.max} P)</button><button class="btn" data-act="kor" data-arg="fast">Kleine Abweichung (${Math.floor(e.max / 2)} P)</button><button class="btn leise-btn" data-act="kor" data-arg="nein">Stimmt noch nicht (0 P)</button></div></main>`;
+  }
+  function korrekturAntwort(wert) {
+    const P = ui.runde, e = P && P.ergebnisse[P.kor]; if (!e || !e.offen) return;
+    if (wert === "ja" && !L.makeTask(rf(), e.teil, e.modus, e.seed).liste.every((_, i) => P.haken[i])) return;
+    const r = L.check({ art: "selbst" }, wert);
+    delete e.offen; e.ok = r.ok; e.punkte = L.pruefPunkte(r, e.max); e.antwort = wert;
+    if (P.ergebnisse.some((x) => x && x.offen)) return korrekturStarten();
+    probeFertig();
+  }
   function probeFertig() {
-    const P = ui.runde, f = fach();
-    const zaehl = {};
-    const gezaehlt = new Set();
-    P.ergebnisse.forEach((e) => { if (!e) return; zaehl[e.thema] = zaehl[e.thema] || { ok: 0, n: 0 }; zaehl[e.thema].n++; if (e.ok) zaehl[e.thema].ok++; if (!gezaehlt.has(e.teil)) { gezaehlt.add(e.teil); L.record(S, f.id, e.teil, e.ok, heute()); } });
-    const ges = P.ergebnisse.filter(Boolean);
-    const prozent = ges.length ? Math.round((100 * ges.filter((e) => e.ok).length) / ges.length) : 0;
-    const themenP = {}; for (const th of Object.keys(zaehl)) themenP[th] = Math.round((100 * zaehl[th].ok) / zaehl[th].n);
-    (S.proben[f.id] = S.proben[f.id] || []).push({ datum: heute(), prozent, themen: themenP });
-    const lvVorher = L.level(S.punkte);
-    const token = prozent >= 80 ? 1 : 0;
-    S.muenzen += L.LOHN.probe; S.tokens += token; S.punkte += Math.round(prozent / 5);
-    tag().aufgaben += ges.length; tag().richtig += ges.filter((e) => e.ok).length;
+    const P = ui.runde, f = rf(), lvVorher = L.level(S.punkte), ges = P.ergebnisse.filter(Boolean);
+    const zaehl = {}, gezaehlt = new Set();
+    ges.forEach((e) => { const z = zaehl[e.thema] = zaehl[e.thema] || { p: 0, max: 0 }; z.p += e.punkte; z.max += e.max; });
+    // Je Karte ein Eintrag im Lernstand: richtig nur, wenn alle Aufgaben dazu richtig waren
+    ges.forEach((e) => { if (gezaehlt.has(e.teil)) return; gezaehlt.add(e.teil); L.record(S, f.id, e.teil, ges.filter((x) => x.teil === e.teil).every((x) => x.ok), heute()); });
+    const punkte = ges.reduce((a, e) => a + e.punkte, 0), max = ges.reduce((a, e) => a + e.max, 0), richtig = ges.filter((e) => e.ok).length;
+    const prozent = max ? Math.round((100 * punkte) / max) : 0;
+    const themenP = {}; for (const th of Object.keys(zaehl)) themenP[th] = Math.round((100 * zaehl[th].p) / zaehl[th].max);
+    tag().aufgaben += ges.length; tag().richtig += richtig;
+    const ende = { ansicht: "probe-ende", prozent, themenP, falsch: ges.filter((e) => !e.ok).length, fachId: f.id };
+    if (P.plan) {
+      const fk = faktor(f), b = { muenzen: richtig * L.LOHN.richtig * fk, xp: richtig * L.LOHN.punkteRichtig * fk, tokens: 0 };
+      S.muenzen += b.muenzen; S.punkte += b.xp; S.probeOffen = null;
+      if (P.start) tag().sek += Math.min(45 * 60, Math.round((Date.now() - P.start) / 1000));
+      if (P.pruefThema) { const c = L.campCheck(S, f.id, P.pruefThema, prozent, fk); b.muenzen += c.muenzen; b.tokens = c.tokens; Object.assign(ende, { medaille: c.medaille, geschafft: c.geschafft }); }
+      else {
+        (S.proben[f.id] = S.proben[f.id] || []).push({ datum: heute(), prozent, themen: themenP, punkte, max });
+        const extra = (L.LOHN.probe + Math.round(prozent / 5)) * fk; b.muenzen += extra; b.tokens = prozent >= 80 ? 2 : prozent >= 50 ? 1 : 0;
+        S.muenzen += extra; S.tokens += b.tokens;
+      }
+      Object.assign(ende, { plan: true, thema: P.pruefThema, punkte, max, liste: ges, belohnung: b });
+    } else {
+      (S.proben[f.id] = S.proben[f.id] || []).push({ datum: heute(), prozent, themen: themenP });
+      const token = prozent >= 80 ? 1 : 0;
+      S.muenzen += L.LOHN.probe; S.tokens += token; S.punkte += Math.round(prozent / 5);
+      ende.belohnung = { muenzen: L.LOHN.probe, tokens: token, xp: Math.round(prozent / 5) };
+    }
     speichern();
-    ui = { ansicht: "probe-ende", prozent, themenP, falsch: ges.filter((e) => !e.ok).length, belohnung: { muenzen: L.LOHN.probe, tokens: token, xp: Math.round(prozent / 5) } };
+    ui = ende;
     pruefeLevelUp(lvVorher);
-    render(); if (prozent >= 80 || ui.levelUp) konfetti();
+    render(); window.scrollTo(0, 0); if (prozent >= 80 || ende.geschafft || ui.levelUp) konfetti();
   }
   function probe() {
-    const P = ui.runde, t = P.task;
+    const P = ui.runde, t = P.task, s = P.specs[P.i];
     const dots = P.specs.map((_, i) => `<i class="${i < P.i ? "fertig" : i === P.i ? "jetzt" : ""}"></i>`).join("");
-    return `<header class="kopf runde-kopf"><button class="zurueck" data-act="heim" aria-label="Probe abbrechen">✕</button>
-      <div class="runde-info"><div class="runde-titel">Probe-Arbeit: Aufgabe ${Math.min(P.i + 1, P.specs.length)} von ${P.specs.length}</div><div class="fortschritt">${dots}</div></div>
+    const titel = P.plan ? `${P.pruefThema ? "Prüfungs-Check" : "Klassenarbeit"}: Aufgabe ${Math.min(P.i + 1, P.specs.length)} von ${P.specs.length}` : `Probe-Arbeit: Aufgabe ${Math.min(P.i + 1, P.specs.length)} von ${P.specs.length}`;
+    return `<header class="kopf runde-kopf"><button class="zurueck" data-act="${P.plan ? "camp-zurueck" : "heim"}" aria-label="${P.plan ? "Pause machen" : "Probe abbrechen"}">✕</button>
+      <div class="runde-info"><div class="runde-titel">${esc(titel)}</div><div class="fortschritt">${dots}</div></div>
       <div class="mini-tier">${TIER.tierSvg(S.tier.art, { stufe: L.stufe(S.punkte), traegt: S.traegt })}</div></header>
-      <main class="aufgabe art-${t.art}">${aufgabeHtml(t, P, true)}${t.art === "wahl" || t.art === "wahr" ? pruefKnopf(true, P.antwort !== "") : ""}</main>`;
+      <main class="aufgabe art-${t.art}">${P.plan ? `<p class="punkte-schild">${esc(themaName(rf(), t.thema))}<b>${s.max} ${s.max === 1 ? "Punkt" : "Punkte"}</b></p>` : ""}${aufgabeHtml(t, P, true)}${t.art === "wahl" || t.art === "wahr" ? pruefKnopf(true, P.antwort !== "") : ""}</main>`;
+  }
+  // Jede Aufgabe zum Aufklappen: Aufgabe, eigene Antwort, Lösung und Erklärung
+  function antwortText(t, e) {
+    if (e.leer) return "übersprungen";
+    const a = e.antwort;
+    switch (t.art) {
+      case "wahr": return a ? "Stimmt" : "Stimmt nicht";
+      case "mehr": case "luecke": return (a || []).filter(Boolean).join(", ") || "nichts";
+      case "koord": return `${t.name}(${a && a.x !== "" ? a.x : "?"}|${a && a.y !== "" ? a.y : "?"})`;
+      case "gitter": return (a || []).map((p, i) => (p ? `${t.schritte[i].name}(${p[0]}|${p[1]})` : "")).filter(Boolean).join(", ") || "nichts";
+      case "selbst": return { ja: "Zeichnung passt genau", fast: "Zeichnung mit kleiner Abweichung", nein: "Zeichnung stimmt noch nicht" }[a] || "";
+      case "reihe": return (a || []).join(" → ");
+      case "paare": return Object.keys(a || {}).map((l) => l + " → " + a[l]).join(", ");
+      default: return a === "" || a == null ? "nichts" : String(a);
+    }
+  }
+  function korrekturListe(f, liste) {
+    return `<section class="korrektur"><h2>Deine Korrektur</h2><p class="leise">Tippe eine Aufgabe an, dann siehst du die Lösung.</p>${liste.map((e, i) => {
+      const t = L.makeTask(f, e.teil, e.modus, e.seed); if (!t) return "";
+      const bild = t.loesungBild || (t.art === "gitter" ? L.FIG.gitterSvg(t, null, { loesung: true }) : t.bild);
+      const lk = loesungKasten(t) || (t.art === "mehr" ? `Richtig ist: <b>${esc(t.loesung.join(", "))}</b>` : "");
+      return `<details class="kor ${e.ok ? "gut" : e.punkte ? "halb" : "falsch"}"><summary><span class="kor-zeichen">${e.ok ? "✓" : e.punkte ? "~" : "✗"}</span><span>${i + 1}. ${esc(L.teilById(f, e.teil).name)}</span><b>${e.punkte}/${e.max}</b></summary>
+        <div class="kor-innen">${t.papier ? `<ol>${t.papier.schritte.map((x) => `<li>${esc(x)}</li>`).join("")}</ol>` : ""}<p><b>${esc(t.frage)}</b>${t.text ? "<br>" + esc(t.text) : ""}</p>${bild ? `<figure class="fig geo-fig">${bild}</figure>` : ""}<p>Deine Antwort: ${esc(antwortText(t, e))}</p>${!e.ok && lk && t.art !== "selbst" ? `<p>${lk}</p>` : ""}<p class="leise">${esc(t.erklaerung)}</p></div></details>`;
+    }).join("")}</section>`;
   }
   function probeEnde() {
-    const f = fach();
+    const f = fachById(ui.fachId) || fach();
+    if (ui.plan) return pruefungEnde(f);
     const text = ui.prozent >= 80 ? "Wow, das sitzt schon richtig gut!" : ui.prozent >= 50 ? "Schon eine Menge geschafft! Mit etwas Üben wird es noch sicherer." : "Gut, dass du geübt hast! Jetzt weißt du, was du noch üben kannst.";
     return `${kopf("Probe-Arbeit")}<main class="mitte">
       <div class="gross-tier">${TIER.tierSvg(S.tier.art, { mood: "jubel", stufe: L.stufe(S.punkte), traegt: S.traegt })}</div>
@@ -1045,6 +1209,89 @@
       ${ui.belohnung && !ui.belohnung.tokens ? `<p class="regel">Ab 80 % gibt es einen Token.</p>` : ""}
       ${ui.falsch ? `<button class="btn haupt" data-act="kiste">Fehler üben (${(S.fehler[f.id] || []).length})</button>` : ""}
       <button class="btn leise-btn" data-act="heim">Zur Startseite</button></main>`;
+  }
+  function pruefungEnde(f) {
+    const th = ui.thema ? f.themen.find((x) => x.id === ui.thema) : null;
+    const luecken = L.koennen(S, f).filter((k) => ui.liste.some((e) => !e.ok && L.teilById(f, e.teil).karte.kann === k.id));
+    const schwach = f.themen.filter((x) => ui.themenP[x.id] != null && ui.themenP[x.id] < 80).sort((a, b) => ui.themenP[a.id] - ui.themenP[b.id]);
+    const kopfTeil = th
+      ? `<div class="medaille-gross" aria-hidden="true">${MEDAILLE[ui.medaille] || "🎯"}</div><h1>${ui.medaille === "gold" ? "Gold! Das sitzt." : ui.medaille === "silber" ? "Station geschafft!" : ui.medaille ? "Schon mal Bronze" : "Guter erster Blick"}</h1><p>${ui.geschafft ? `«${esc(th.name)}» ist geschafft.${ui.medaille === "gold" ? "" : " Ab 80 % wird daraus Gold."}` : `Für Silber brauchst du ${L.CAMP_GESCHAFFT} %. Schau dir die Lösungen an, trainier noch eine Runde und versuch es gleich noch mal.`}</p>`
+      : `<div class="gross-tier">${TIER.tierSvg(S.tier.art, { mood: "jubel", stufe: L.stufe(S.punkte), traegt: S.traegt })}</div><h1>${ui.prozent >= 80 ? "Stark! Du bist bereit." : ui.prozent >= 50 ? "Eine Menge geschafft!" : "Gut, dass du geübt hast!"}</h1><p>${ui.prozent >= 80 ? "So kannst du in die Arbeit gehen." : "Unten siehst du genau, was du noch üben kannst."}</p>`;
+    return `${kopf(th ? "Prüfungs-Check" : "Probe-Klassenarbeit")}<main class="mitte">${kopfTeil}
+      <div class="punkte-gross"><b>${ui.punkte}</b> von ${ui.max} Punkten</div>
+      ${belohnungHtml(ui.belohnung)}
+      ${th ? "" : `<div class="ergebnis-liste">${f.themen.filter((x) => ui.themenP[x.id] != null).map((x) => `<div class="ergebnis"><span>${esc(x.icon || "")} ${esc(x.name)}</span><span class="balken"><i style="width:${ui.themenP[x.id]}%"></i></span><b>${ui.themenP[x.id]} %</b></div>`).join("")}</div>`}
+      ${luecken.length ? `<section class="luecken"><h2>Das übst du noch</h2><ul>${luecken.map((k) => `<li>${esc(k.text)}</li>`).join("")}</ul></section>` : `<p class="freispiel-text">Alles richtig. Besser geht es nicht!</p>`}
+      ${th ? (ui.geschafft ? `<button class="btn haupt gross" data-act="camp">Weiter im Camp</button>` : `<button class="btn haupt gross" data-act="camp-training" data-arg="${esc(th.id)}">Noch eine Trainingsrunde</button>`) : schwach.length ? `<button class="btn haupt gross" data-act="camp-training" data-arg="${esc(schwach[0].id)}">Üben: ${esc(schwach[0].name)}</button>` : ""}
+      ${th && ui.geschafft ? "" : `<button class="btn" data-act="camp">Zum Klausur-Camp</button>`}
+      ${S.tokens ? `<button class="btn" data-act="spielhalle">Zur Spielhalle</button>` : ""}
+      ${korrekturListe(f, ui.liste)}</main>`;
+  }
+
+  // ================= Klausur-Camp =================
+  // Großes Feld auf der Startseite, solange die Arbeit bevorsteht
+  const tageText = (d) => (d === 0 ? "Heute ist die Arbeit!" : d === 1 ? "Morgen ist die Arbeit" : `Noch ${d} Tage bis zur Arbeit`);
+  function campHeld() {
+    const c = campAktiv(); if (!c) return "";
+    const st = L.campStand(S, c.f.id), T = L.planThemen(c.f), fertig = L.campFertig(S, c.f);
+    return `<section class="camp-held"><div class="camp-held-text"><h2>🏕️ Mathe-Klausur-Camp</h2>
+      <p><b>${tageText(c.d)}.</b> ${c.d === 0 ? "Atme tief durch. Du hast dich gut vorbereitet." : `Bis dahin gibt es in Mathe <b>doppelte Münzen und XP</b>.`}</p>
+      <div class="camp-punkte" aria-label="${fertig} von ${T.length} Stationen geschafft">${T.map((t) => `<span class="${st.medaillen[t.id] >= L.CAMP_GESCHAFFT ? "ok" : ""}">${MEDAILLE[L.medaille(st.medaillen[t.id])] || esc(t.icon)}</span>`).join("")}<span class="truhe${st.truhe ? " ok" : ""}">🎁</span></div></div>
+      <button class="btn gross camp-knopf" data-act="camp">${st.start ? "Weiter" : "Camp starten"}</button></section>`;
+  }
+  const AMPEL = { offen: "noch nicht geübt", rot: "noch üben", gelb: "fast sicher", gruen: "sitzt" };
+  const koennenListe = (f, liste) => `<ul class="koennen">${liste.map((k) => `<li class="${k.stufe}"><i aria-hidden="true"></i><span>${esc(k.text)}</span><small>${AMPEL[k.stufe]}</small></li>`).join("")}</ul>`;
+  function schrittKnopf(f, s) {
+    const n = s.thema ? themaName(f, s.thema) : "";
+    switch (s.art) {
+      case "erklaerung": return [`Erklärung ansehen: ${n}`, "erkl", f.id + ":" + s.thema, "📺"];
+      case "training": return [`Training: ${n}`, "camp-training", s.thema, "💪"];
+      case "check": return [`Prüfungs-Check: ${n}`, "check-los", s.thema, "🎯"];
+      case "truhe": return ["Schatztruhe öffnen", "truhe", "", "🎁"];
+      case "ueben": return [`Schwaches stärken: ${n}`, "camp-training", s.thema, "💪"];
+      default: return ["Probe-Klassenarbeit schreiben", "probe-start", "", "📝"];
+    }
+  }
+  function campSeite() {
+    const f = campFach(); if (!f) return kopf("Klausur-Camp", true);
+    const c = campAktiv(), st = L.campStand(S, f.id), T = L.planThemen(f), fertig = L.campFertig(S, f), naechster = L.campSchritt(S, f), [text, akt, arg, icon] = schrittKnopf(f, naechster);
+    const proben = (S.proben[f.id] || []).filter((p) => p.max), beste = proben.length ? proben.reduce((a, p) => (p.prozent > a.prozent ? p : a)) : null, o = offenePruefung(f);
+    const truhe = ui.truhe ? `<section class="truhe-offen"><div class="medaille-gross">🎁</div><h2>Die Schatztruhe ist offen!</h2><p>Alle sechs Stationen geschafft. Das hast du dir verdient:</p>${belohnungHtml({ muenzen: ui.truhe.muenzen, tokens: ui.truhe.tokens })}${ui.truhe.hut ? `<div class="gross-tier">${TIER.tierSvg(S.tier.art, { mood: "jubel", stufe: L.stufe(S.punkte), traegt: S.traegt })}</div><p><b>Und ein Doktorhut für ${esc(tierName())}!</b></p>` : ""}<div class="knopfzeile" style="justify-content:center"><button class="btn haupt" data-act="tier">Zum Laden</button></div></section>` : "";
+    return `${kopf("Klausur-Camp", true)}<main class="liste camp">
+      ${truhe}
+      <section class="camp-ziel"><div><h1>${c ? tageText(c.d) : "Mathe-Camp"}</h1><p>${fertig < T.length ? `${fertig} von ${T.length} Stationen geschafft. Dann öffnet sich die Schatztruhe.` : st.truhe ? "Alle Stationen geschafft. Jetzt zählt die Probe-Klassenarbeit." : "Alle Stationen geschafft! Die Schatztruhe wartet."}</p></div>
+        ${o ? `<button class="btn haupt gross" data-act="probe-weitermachen">📝 ${o.thema ? "Prüfungs-Check" : "Klassenarbeit"} weiterschreiben</button>` : `<button class="btn haupt gross" data-act="${akt}" data-arg="${esc(arg)}">${icon} ${esc(text)}</button>`}
+        ${faktor(f) > 1 ? `<p class="bonus-band">✨ Doppelte Münzen und XP bis zur Arbeit</p>` : ""}</section>
+      <ol class="pfad">${T.map((th, i) => {
+        const m = st.medaillen[th.id], jetzt = naechster.thema === th.id, ok = m >= L.CAMP_GESCHAFFT;
+        const schritt = (an, name) => `<span class="${an ? "ok" : ""}">${an ? "✓ " : ""}${name}</span>`;
+        return `<li><button class="station${ok ? " ok" : ""}${jetzt ? " jetzt" : ""}" data-act="station" data-arg="${esc(th.id)}"><span class="station-icon">${MEDAILLE[L.medaille(m)] || esc(th.icon)}</span><span class="station-text"><b>${i + 1}. ${esc(th.name)}</b><span class="schritte">${schritt(S.gesehen[erklKey(f, th)], "Erklärung")}${schritt(st.training[th.id], "Training")}${schritt(ok, m != null ? `Check ${m} %` : "Check")}</span></span><span class="pfeil" aria-hidden="true">›</span></button></li>`;
+      }).join("")}
+        <li><button class="station truhe${st.truhe ? " ok" : ""}" data-act="truhe" ${!st.truhe && fertig === T.length ? "" : "disabled"}><span class="station-icon">🎁</span><span class="station-text"><b>Schatztruhe</b><span class="leise">${st.truhe ? "Geöffnet: Münzen, Tokens und der Doktorhut" : `${L.LOHN.truhe} Münzen, ${L.LOHN.truheTokens} Tokens und ein Doktorhut für ${esc(tierName())}`}</span></span></button></li>
+        <li><button class="station boss-station${beste && beste.prozent >= 80 ? " ok" : ""}" data-act="probe-start"><span class="station-icon">📝</span><span class="station-text"><b>Probe-Klassenarbeit</b><span class="leise">${beste ? `Bestes Ergebnis: ${beste.punkte} von ${beste.max} Punkten` : "Wie am Freitag, mit Punkten und Korrektur"}</span></span><span class="pfeil" aria-hidden="true">›</span></button></li></ol>
+      <section class="karte"><h2>Was sitzt schon?</h2>${T.map((th) => `<h3>${esc(th.icon)} ${esc(th.name)}</h3>${koennenListe(f, L.koennen(S, f).filter((k) => k.thema === th.id))}`).join("")}</section>
+      <section class="karte"><h2>🎒 Für die Arbeit einpacken</h2><ul>${(f.packliste || []).map((x) => `<li>${esc(x)}</li>`).join("")}</ul><h2>Profi-Tipps</h2><ul>${(f.tipps || []).map((x) => `<li>${esc(x)}</li>`).join("")}</ul></section></main>`.replace("Wie am Freitag", c ? "Wie " + (c.d === 0 ? "heute" : c.d === 1 ? "morgen" : "am " + ["Sonntag", "Montag", "Dienstag", "Mittwoch", "Donnerstag", "Freitag", "Samstag"][new Date(arbeitInfo(f).datum + "T12:00:00").getDay()]) : "Wie in echt");
+  }
+  function stationSeite() {
+    const f = campFach(), th = f.themen.find((x) => x.id === ui.thema) || f.themen[0], st = L.campStand(S, f.id), m = st.medaillen[th.id], fk = faktor(f);
+    const gesehen = !!S.gesehen[erklKey(f, th)], training = !!st.training[th.id], max = (th.pruefung || []).reduce((a, x) => a + x.p, 0);
+    const karte = (nr, ok, haupt, icon, titel, text, akt, arg) => `<button class="station${ok ? " ok" : ""}${haupt ? " jetzt" : ""}" data-act="${akt}" data-arg="${esc(arg)}"><span class="station-icon">${icon}</span><span class="station-text"><b>${nr}. ${titel}</b><span class="leise">${text}</span></span><span class="pfeil" aria-hidden="true">›</span></button>`;
+    return `<header class="kopf"><h1 class="titel"><button class="zurueck" data-act="camp" aria-label="Zurück zum Camp">‹</button>${esc(th.icon)} ${esc(th.name)}</h1><div class="chips"><div class="muenzen" aria-label="${S.muenzen} Münzen">${TIER.muenze()} <b>${S.muenzen}</b></div></div></header>
+      <main class="liste camp">${warumBox(th)}
+      ${karte(1, gesehen, !gesehen && !training, "📺", "So geht's", gesehen ? "Check geschafft. Noch mal ansehen?" : `${th.erklaerung.length} kurze Folien, +${L.LOHN.erklaerung * fk} Münzen für den Check`, "erkl", f.id + ":" + th.id)}
+      ${karte(2, training, gesehen && !training, "💪", "Training", `${S.einst.etappe} Aufgaben mit Tipps, bis zu ${S.einst.etappe * L.LOHN.richtig * fk + L.LOHN.etappe * fk + (S.einst.etappe >= 5 ? L.LOHN.comboBonus * fk : 0)} Münzen`, "camp-training", th.id)}
+      ${karte(3, m >= L.CAMP_GESCHAFFT, training && !(m >= L.CAMP_GESCHAFFT), MEDAILLE[L.medaille(m)] || "🎯", "Prüfungs-Check", m != null ? `Dein bestes Ergebnis: ${m} %. ${m >= 80 ? "Gold!" : "Ab 80 % gibt es Gold."}` : `${(th.pruefung || []).length} Prüfungsaufgaben, ${max} Punkte. Gold bringt ${L.LOHN.gold * fk} Münzen und einen Token.`, "check-los", th.id)}
+      <section class="karte"><h2>Das musst du können</h2>${koennenListe(f, L.koennen(S, f).filter((k) => k.thema === th.id))}${th.buch ? `<p class="leise">📘 Im Schulbuch: ${esc(th.buch)}</p>` : ""}</section>
+      ${th.karten.filter((k) => k.typ === "auftrag").length ? `<button class="btn" data-act="auftraege">⚡ Challenges: echte Aufträge für Extra-Münzen</button>` : ""}</main>`;
+  }
+  // Für Eltern: Ampel je Fähigkeit, Stationen und die letzte Klassenarbeit Aufgabe für Aufgabe
+  function elternKlausur(f) {
+    const st = L.campStand(S, f.id), T = L.planThemen(f), k = L.koennen(S, f), rot = k.filter((x) => x.stufe === "rot"), gelb = k.filter((x) => x.stufe === "gelb"), luecken = rot.length ? rot : gelb, letzte = (S.proben[f.id] || []).filter((p) => p.max).slice(-1)[0];
+    return `<h2>Klausur-Check</h2>
+      <p>${luecken.length ? `${rot.length ? "Hier hakt es noch" : "Nichts ist rot. Diese Punkte brauchen noch eine Runde"}:</p><ul>${luecken.map((x) => `<li><b>${esc(x.text)}</b></li>`).join("")}</ul><p>${k.some((x) => x.stufe === "offen") ? "Einiges wurde noch gar nicht geübt, siehe unten." : ""}` : k.some((x) => x.stufe === "gruen") ? "Was bisher geübt wurde, sitzt." : "Noch keine Ergebnisse. Nach den ersten Aufgaben steht hier, wo es noch hakt."}</p>
+      ${T.map((th) => `<h3>${esc(th.name)} ${st.medaillen[th.id] != null ? `${MEDAILLE[L.medaille(st.medaillen[th.id])]} ${st.medaillen[th.id]} %` : ""}</h3>${koennenListe(f, k.filter((x) => x.thema === th.id))}`).join("")}
+      ${letzte ? `<p>Letzte Probe-Klassenarbeit (${datumKurz(letzte.datum)}): <b>${letzte.punkte} von ${letzte.max} Punkten</b>. ${T.filter((t) => letzte.themen[t.id] != null).map((t) => `${esc(t.name)} ${letzte.themen[t.id]} %`).join(", ")}.</p>` : `<p class="leise">Noch keine Probe-Klassenarbeit geschrieben.</p>`}
+      <p class="leise klein">Grün: mehrere Aufgaben dazu saßen zuletzt. Gelb: fast sicher. Rot: zuletzt oft falsch. Zeichnungen auf Papier prüft Ihr Kind selbst mit einer Liste, ein kurzer Blick aufs Blatt lohnt sich.</p>`;
   }
 
   // ================= Tier =================
@@ -1236,7 +1483,7 @@
       const maxMin = Math.max(15, ...tage.map((x) => x[1]));
       const proben = (S.proben[f.id] || []).slice(-5).reverse();
       const missionen = Object.values(S.tage).filter((x) => x.mission).length;
-      inhalt = `<h2>Bereitschaft je Thema</h2>
+      inhalt = `${f.camp ? elternKlausur(f) : ""}<h2>Bereitschaft je Thema</h2>
         ${f.themen.map((th) => { const b = L.bereitschaft(S, f, th.id); return `<div class="ergebnis"><span>${esc(th.name)}</span><span class="balken"><i style="width:${b}%"></i></span><b>${b} %</b></div>`; }).join("")}
         <p class="leise klein">100 % heißt: jeder Lernteil wurde mehrmals hintereinander auf Anhieb richtig gelöst.</p>
         <h2>Was noch wackelt</h2>
@@ -1247,16 +1494,16 @@
         <h2>Forschen &amp; Basteln</h2>
         ${(() => { const a = L.auftraege(f).filter((x) => S.auftraege[x.id]); return a.length ? `<ul>${a.map((x) => `<li>${esc(x.titel)} <span class="leise">(${esc(S.auftraege[x.id])})</span></li>`).join("")}</ul>` : `<p class="leise">Noch keine Aufträge erledigt.</p>`; })()}
         <h2>Probe-Arbeiten</h2>
-        ${proben.length ? `<ul>${proben.map((p) => `<li>${esc(p.datum)}: ${p.prozent} %</li>`).join("")}</ul>` : `<p class="leise">Noch keine.</p>`}`;
+        ${proben.length ? `<ul>${proben.map((p) => `<li>${esc(datumKurz(p.datum))}: ${p.max ? `${p.punkte} von ${p.max} Punkten (${p.prozent} %)` : p.prozent + " %"}</li>`).join("")}</ul>` : `<p class="leise">Noch keine.</p>`}`;
     } else if (reiter === "plan") {
       const a = arbeitInfo(f);
-      const liste = a.datum ? L.planListe(a.start && L.tageBis(a.start, heute()) >= 0 ? a.start : heute(), a.datum, L.planThemen(f).map((t) => t.id)) : [];
-      const artName = { lernen: "Neu lernen", mix: "Gemischt üben", probe: "Probe-Arbeit", wiederholen: "Wiederholen", mut: "Tag der Arbeit" };
+      const liste = a.datum ? L.planListe(a.start && L.tageBis(a.start, heute()) >= 0 ? a.start : heute(), a.datum, L.planThemen(f).map((t) => t.id), f.camp) : [];
+      const artName = { lernen: "Neu lernen", mix: "Gemischt üben", probe: "Probe-Arbeit", wiederholen: "Wiederholen", mut: "Tag der Arbeit", camp: "Klausur-Camp" };
       inhalt = `<h2>Nächste Arbeit</h2>
         <label>Titel <input id="arbeit-titel" class="eingabe klein" value="${esc((S.plan[f.id] || {}).titel || (f.arbeit && f.arbeit.titel) || "")}" placeholder="z. B. Biologie: Wirbeltiere"></label>
         <label>Datum <input id="arbeit-datum" type="date" class="eingabe klein" value="${esc(a.datum || "")}"></label>
         <button class="btn haupt" data-act="plan-speichern">Plan ab heute neu berechnen</button>
-        ${liste.length ? `<h2>Plan bis zur Arbeit</h2><table class="plan"><tbody>${liste.map((e) => `<tr class="${e.datum === heute() ? "heute" : ""}"><td>${new Date(e.datum + "T12:00:00").toLocaleDateString("de-DE", { weekday: "short", day: "numeric", month: "numeric" })}</td><td>${artName[e.art] || e.art}</td><td>${e.art === "lernen" ? esc(e.themen.map((id) => themaName(f, id)).join(", ")) : ""}</td></tr>`).join("")}</tbody></table>
+        ${liste.length ? `<h2>Plan bis zur Arbeit</h2><table class="plan"><tbody>${liste.map((e) => `<tr class="${e.datum === heute() ? "heute" : ""}"><td>${new Date(e.datum + "T12:00:00").toLocaleDateString("de-DE", { weekday: "short", day: "numeric", month: "numeric" })}</td><td>${artName[e.art] || e.art}</td><td>${e.art === "lernen" || e.art === "camp" ? esc(e.themen.map((id) => themaName(f, id)).join(", ")) : ""}</td></tr>`).join("")}</tbody></table>
         <p class="leise klein">Jeder Tag hat drei kurze Etappen (Aufwärmen, Neues, Festigen) mit Bewegungspause. Fehler kommen automatisch wieder.</p>` : `<p class="leise">Ohne Datum wird jeden Tag gemischt geübt.</p>`}`;
     } else if (reiter === "einst") {
       const e = S.einst;
@@ -1268,7 +1515,7 @@
         ${schalter("e-pause", e.pause, "Bewegungspause zwischen den Etappen")}
         <label>Dauer der Pause ${sel("e-pauseSek", [20, 30, 45, 60], e.pauseSek, (w) => w + " Sekunden")}</label>
         <label>Aufgaben in der Probe-Arbeit ${sel("e-probe", [8, 12, 16, 20], e.probeAnzahl)}</label>
-        <label>Spielrunden pro Tag in der Spielhalle ${sel("e-spiele", [0, 2, 3, 5, 8, 12], e.spieleProTag, (w) => (w ? w + " Runden" : "Spielhalle aus"))}</label>
+        <label>Spielrunden pro Tag in der Spielhalle ${sel("e-spiele", [0, 2, 3, 5, 8, 12, 15, 20], e.spieleProTag, (w) => (w ? w + " Runden" : "Spielhalle aus"))}</label>
         <h2>Darstellung</h2>
         ${schalter("e-toene", e.toene, "Töne")}
         ${schalter("e-ruhig", e.ruhig, "Ruhiger Modus (kein Konfetti, keine hüpfenden Tiere)")}
@@ -1333,6 +1580,9 @@
       case "probe-start": h = probeStart(); break;
       case "probe": h = probe(); break;
       case "probe-ende": h = probeEnde(); break;
+      case "probe-korrektur": h = probeKorrektur(); break;
+      case "camp": h = campSeite(); break;
+      case "station": h = stationSeite(); break;
       case "auftraege": h = auftraegeSeite(); break;
       case "erklaerung": h = erklaerungSeite(); break;
       case "erklaerungen": h = erklaerungenSeite(); break;
@@ -1421,6 +1671,13 @@
         if (tag().mission) return starteRunde("bonus", [{ titel: "Bonus-Runde", art: "mix", themen: null, fach: m.haupt.f.id }], "Bonus-Runde");
         return starteRunde("mission", m.etappen);
       }
+      // Klausur-Camp
+      case "camp": { const f = campFach(); if (!f) return; S.fach = f.id; if (L.campStarten(S, f.id, heute())) { gehe("camp"); konfetti(); ton(12); toast(`Willkommen im Camp! ${L.LOHN.campStart} Münzen und ${L.LOHN.campStartTokens} Tokens für dich.`); } else gehe("camp"); speichern(); return; }
+      case "station": gehe("station", { thema: arg }); return;
+      case "camp-zurueck": { const P = ui.runde; zeitBuchen(); speichern(); gehe("camp"); if (P && P.plan) toast("Gespeichert. Du kannst später weiterschreiben."); return; }
+      case "camp-training": { const f = campFach(); S.fach = f.id; const neu = L.fachTeile(f).some((t) => t.thema === arg && L.teilStand(S, f.id, t.id).n === 0); return starteRunde("training", [{ titel: "Training", art: neu ? "neu" : "mix", themen: [arg], fach: f.id }], "Training: " + themaName(f, arg)); }
+      case "check-los": { const f = campFach(); S.fach = f.id; return pruefungStarten(f, arg); }
+      case "truhe": { const f = campFach(), lv = level(), r = L.campTruhe(S, f, heute()); if (!r) return; speichern(); ui = { ansicht: "camp", truhe: r }; pruefeLevelUp(lv); render(); window.scrollTo(0, 0); konfetti(); ton(12); return; }
       case "etappe-los": if (bereiteEtappe()) naechsteAufgabe(); return;
       case "naechste-etappe": clearInterval(pauseTimer); R.nr++; ui = { ansicht: "etappe-start", runde: R }; render(); return;
       case "bewegung": starteBewegung(); return;
@@ -1443,7 +1700,7 @@
         if (o !== fo.check.antwort) { C.falsch.push(o); render(); return; }
         C.ok = true;
         const lv = level();
-        if (!C.falsch.length && L.erklaerungGeschafft(S, erklKey(f, th), heute())) { C.xp = L.LOHN.punkteErklaerung; speichern(); pruefeLevelUp(lv); konfetti(); plusAnzeigen("+" + C.xp + " XP"); }
+        if (!C.falsch.length && L.erklaerungGeschafft(S, erklKey(f, th), heute())) { const fk = faktor(f); C.xp = L.LOHN.punkteErklaerung * fk; C.muenzen = L.LOHN.erklaerung * fk; S.punkte += L.LOHN.punkteErklaerung * (fk - 1); S.muenzen += C.muenzen; speichern(); pruefeLevelUp(lv); konfetti(); plusAnzeigen("+" + C.xp + " XP"); }
         ton(12); render(); return;
       }
       case "erkl-fertig": { const z = ui.zurueck, lu = ui.levelUp; if (z && z.ansicht !== "start" && z.ansicht !== "erklaerung") { ui = z; ui.levelUp = lu || ui.levelUp; render(); window.scrollTo(0, 0); } else { gehe("start"); if (lu) { ui.levelUp = lu; render(); } } return; }
@@ -1469,6 +1726,24 @@
         }
         if (best && best.d <= 56) act("tippen", best.nr);
         return;
+      }
+      case "gitter": {
+        const ev = window.__letzterKlick, t = R && R.task; if (!ev || !t || t.art !== "gitter") return;
+        const b = el.getBoundingClientRect(), p = L.FIG.gitterPunkt(t.g, (ev.clientX - b.left) / b.width, (ev.clientY - b.top) / b.height);
+        const i = R.antwort.findIndex((x) => x && x[0] === p[0] && x[1] === p[1]);
+        if (i >= 0) { if (!(R.fest || [])[i]) R.antwort[i] = null; }
+        else { let j = R.antwort.indexOf(null); if (j < 0) for (let k = R.antwort.length - 1; k >= 0 && j < 0; k--) if (!(R.fest || [])[k]) j = k; if (j >= 0) R.antwort[j] = p; }
+        render(); return;
+      }
+      case "selbst-zeigen": R.aufgedeckt = true; render(); return;
+      case "haken": R.haken[Number(arg)] = !R.haken[Number(arg)]; render(); return;
+      case "selbst": return selbstFertig(arg);
+      case "papier-spaeter": {
+        // Ohne Heft: eine andere Aufgabe aus demselben Thema, ohne Nachteil
+        const f = rf(), th = R.task.thema, da = R.specs.map((x) => x.teil), frei = L.fachTeile(f).filter((x) => x.karte.typ !== "papier" && (R.etappen[R.nr].themen ? x.thema === th : true) && da.indexOf(x.id) < 0);
+        if (frei.length) { const x = frei[zufall() % frei.length]; R.specs[R.i] = { teil: x.id, modus: L.modusFuerStufe(x.karte, L.teilStand(S, f.id, x.id).box), seed: zufall() }; R.i--; }
+        else { R.specs.splice(R.i, 1); R.i--; R.anzahl = Math.max(1, R.anzahl - 1); }
+        return naechsteAufgabe();
       }
       case "tippen": if (ui.ansicht === "probe") { R.antwort = Number(arg); render(); return; } return pruefe(Number(arg));
       case "mehr": { const o = R.task.optionen[Number(arg)]; const i = R.antwort.indexOf(o); if (i >= 0) R.antwort.splice(i, 1); else R.antwort.push(o); R.falsch = R.falsch.filter((x) => x !== o); render(); return; }
@@ -1513,17 +1788,22 @@
         const t = R.task;
         if (t.art === "schreiben" || t.art === "zahl") { const el2 = document.getElementById("eingabe"); R.antwort = el2 ? el2.value : ""; }
         if (t.art === "ergebnis") R.antwort = ergebnisLesen();
+        if (t.art === "koord") R.antwort = koordLesen();
         return pruefe(t.art === "reihe" || t.art === "luecke" ? R.antwort.slice() : t.art === "paare" ? Object.assign({}, R.antwort) : R.antwort);
       }
       // Probe
       case "probe-start": gehe("probe-start"); return;
       case "probe-los": {
+        if (hatPruefung(fach())) return pruefungStarten(fach(), null);
         const specs = L.buildProbe(fach(), S, { n: S.einst.probeAnzahl, seed: zufall() });
         ui = { ansicht: "probe", runde: { typ: "probe", specs, i: -1, ergebnisse: [], etappen: [{ titel: "Probe" }], nr: 0, fachId: fach().id } };
         probeNaechste(); return;
       }
       case "probe-weiter": probeAntwort(false); return;
       case "probe-skip": probeAntwort(true); return;
+      case "probe-weitermachen": pruefungFortsetzen(); return;
+      case "kor-haken": { const P = ui.runde; P.haken[Number(arg)] = !P.haken[Number(arg)]; render(); return; }
+      case "kor": korrekturAntwort(arg); return;
       // Tier
       case "tier": gehe("tier", { reiter: "futter" }); return;
       case "tier-reiter": ui.reiter = arg; ui.freund = null; render(); return;
@@ -1633,7 +1913,8 @@
   document.addEventListener("keydown", (e) => {
     if (e.key !== "Enter") return;
     const t = e.target;
-    if (t && (t.id === "eingabe" || t.id === "eingabe-rest")) { e.preventDefault(); act(ui.ansicht === "probe" ? "probe-weiter" : "pruefen"); }
+    if (t && t.id === "eingabe" && document.getElementById("eingabe-y") && !document.getElementById("eingabe-y").value) { e.preventDefault(); document.getElementById("eingabe-y").focus(); return; }
+    if (t && (t.id === "eingabe" || t.id === "eingabe-rest" || t.id === "eingabe-y")) { e.preventDefault(); act(ui.ansicht === "probe" ? "probe-weiter" : "pruefen"); }
     if (t && (t.id === "name")) { e.preventDefault(); act("w-name"); }
     if (t && (t.id === "tiername")) { e.preventDefault(); act("w-fertig"); }
     if (t && (t.id === "tor-eingabe")) { e.preventDefault(); act("tor-ok"); }
@@ -1657,6 +1938,7 @@
   document.addEventListener("input", (e) => {
     if (!e.target || !ui.runde || !ui.runde.task) return;
     if (ui.runde.task.art === "ergebnis" && (e.target.id === "eingabe" || e.target.id === "eingabe-rest")) ui.runde.antwort = ergebnisLesen();
+    else if (ui.runde.task.art === "koord") { if (e.target.id === "eingabe" || e.target.id === "eingabe-y") ui.runde.antwort = koordLesen(); }
     else if (e.target.id === "eingabe") ui.runde.antwort = e.target.value;
   });
   // Tastatur in der Rechen-Werkstatt (am Computer oder mit iPad-Tastatur)
