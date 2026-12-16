@@ -40,7 +40,7 @@ Oben rechts steht die Versionsnummer. So sieht man nach einem Update, ob die neu
 
 ## Ältere iPads
 
-Die App läuft auch auf älteren iPads (iOS 12). Deshalb: keine Emoji, die erst später kamen (die Münze ist gezeichnet), kein CSS «inset», Abstände mit Rändern, wo Safari «gap» in Flexbox nicht kennt, und der lange Druck nutzt Touch-Ereignisse. `tools/test-version.mjs` prüft Emoji und «inset».
+Die App läuft auch auf älteren iPads (iOS 12). Deshalb: keine Emoji, die erst später kamen (die Münze ist gezeichnet), kein CSS «inset», Tippflächen immer als echter Knopf oder mit «cursor: pointer» (sonst kommt dort kein Klick an, das prüft `ohneIosKlick` in den Browser-Tests), Abstände mit Rändern, wo Safari «gap» in Flexbox nicht kennt, und der lange Druck nutzt Touch-Ereignisse. `tools/test-version.mjs` prüft Emoji und «inset».
 
 ## Für Kinder mit Konzentrationsschwierigkeiten
 

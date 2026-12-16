@@ -186,7 +186,7 @@ label .eingabe { margin-top: 4px; }
 .marke.leise { opacity: .55; }
 .marke.markiert circle { fill: #F2773A; stroke: #b8521f; }
 .marke.markiert text { fill: #fff; }
-.marke.tippbar { cursor: pointer; }
+.marke.tippbar, svg[data-act] { cursor: pointer; } /* ohne «pointer» löst Safari auf älteren iPads keinen Klick aus */
 .marke.tippbar .treffer { fill: transparent; stroke: none; }
 .marke.tippbar .ring { fill: rgba(255, 255, 255, .85); stroke-dasharray: 4 3; }
 .marke.tippbar .kern { fill: #4b3fb0; stroke: none; }
@@ -567,8 +567,10 @@ body.ruhig *, body.ruhig *::before, body.ruhig *::after { animation: none !impor
 
 /* Zeichnen im Gitter, Koordinaten, Zeichenaufgaben auf Papier */
 .geo-fig { max-width: 620px; }
-.gitter-fig.aktiv svg { cursor: crosshair; touch-action: manipulation; box-shadow: 0 0 0 3px var(--lila); -webkit-user-select: none; user-select: none; -webkit-touch-callout: none; }
-.gitter-fig.aktiv svg * { pointer-events: none; }
+.gitter-fig { position: relative; border-radius: 14px; }
+.gitter-fig svg { display: block; }
+.gitter-fig.aktiv { box-shadow: 0 0 0 3px var(--lila); }
+.gitter-tipp { position: absolute; top: 0; left: 0; width: 100%; height: 100%; margin: 0; padding: 0; border: 0; border-radius: inherit; background: rgba(255, 255, 255, 0); cursor: pointer; touch-action: manipulation; -webkit-user-select: none; user-select: none; -webkit-touch-callout: none; -webkit-appearance: none; }
 .gitter-info { text-align: center; font-size: 18px; margin: 10px 0 0; }
 .gitter-info b { color: var(--tipp); font-family: "Sora", system-ui, sans-serif; font-size: 22px; }
 .koord-felder { display: flex; align-items: center; justify-content: center; margin: 16px 0 4px; font-family: "Sora", system-ui, sans-serif; font-size: 30px; }
@@ -633,9 +635,10 @@ body.ruhig *, body.ruhig *::before, body.ruhig *::after { animation: none !impor
 .luecken ul { margin: 4px 0; padding-left: 22px; }
 .korrektur { width: 100%; text-align: left; margin-top: 14px; }
 .kor { background: var(--flaeche); border: 1.5px solid var(--rand); border-radius: 16px; margin: 10px 0; }
-.kor summary { display: flex; align-items: center; min-height: 54px; padding: 8px 14px; cursor: pointer; list-style: none; }
+.kor summary { display: block; cursor: pointer; list-style: none; }
+.kor-kopf { display: flex; align-items: center; min-height: 54px; padding: 8px 14px; } /* Safari vor 14.1 kann «flex» nicht direkt auf summary */
 .kor summary::-webkit-details-marker { display: none; }
-.kor summary span:nth-child(2) { flex: 1; }
+.kor-kopf span:nth-child(2) { flex: 1; }
 .kor-zeichen { width: 32px; height: 32px; border-radius: 50%; display: inline-flex; align-items: center; justify-content: center; font-weight: 800; margin-right: 12px; flex: none; color: #1E1B36; background: var(--falsch); }
 .kor.gut .kor-zeichen { background: var(--gut); } .kor.halb .kor-zeichen { background: var(--tipp); }
 .kor-innen { padding: 0 16px 14px; }

@@ -2,7 +2,7 @@
 // (sonst zoomt Safari beim Tippen). Jede Aufgabenart wird einmal angezeigt.
 // Aufruf: node tools/e2e-geraete.mjs [ordner-für-screenshots]
 import fs from "node:fs";
-import { oeffne, einrichten, ansicht, loese, pruefer, IPAD_HOCH, IPAD_QUER, HANDY, langDruecken } from "./helfer.mjs";
+import { oeffne, einrichten, ansicht, loese, pruefer, ohneIosKlick, IPAD_HOCH, IPAD_QUER, HANDY, langDruecken } from "./helfer.mjs";
 import { starteServer, starteBrowser } from "./server.mjs";
 
 const bilder = process.argv[2];
@@ -19,6 +19,8 @@ async function messe(page, wo) {
     const zuKlein = ziele.filter((z) => !/eltern-knopf|tipp-knopf|leise-btn/.test(z.c) && (z.h < 40 || z.w < 40));
     return { breit, klein, zuKlein };
   });
+  const tot = await ohneIosKlick(page);
+  ok(!tot.length, `${wo}: alles Antippbare reagiert auch auf älteren iPads (${tot.slice(0, 3).join(", ")})`);
   ok(r.breit <= 1, `${wo}: nichts ragt seitlich heraus (${r.breit} px)`);
   ok(!r.klein.length, `${wo}: Eingabeschrift mind. 16 px (${r.klein.join(",")})`);
   ok(!r.zuKlein.length, `${wo}: Tippflächen mind. 40 px (${JSON.stringify(r.zuKlein.slice(0, 3))})`);

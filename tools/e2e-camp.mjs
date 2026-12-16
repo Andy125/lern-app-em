@@ -2,7 +2,7 @@
 // Zeichenaufgaben auf Papier mit Selbst-Check, Probe-Klassenarbeit mit Pause, Punkten und Korrektur, Schatztruhe, Eltern-Ampel.
 // Aufruf: node tools/e2e-camp.mjs [ordner-für-screenshots]
 import fs from "node:fs";
-import { oeffne, einrichten, aufgabe, ansicht, stand, loese, falsch, spieleEtappe, langDruecken, levelUpZu, tippeGitter, korrigiere, pruefer, HANDY } from "./helfer.mjs";
+import { oeffne, einrichten, aufgabe, ansicht, stand, loese, falsch, spieleEtappe, langDruecken, levelUpZu, tippeGitter, korrigiere, pruefer, ohneIosKlick, HANDY } from "./helfer.mjs";
 
 const bilder = process.argv[2];
 if (bilder) fs.mkdirSync(bilder, { recursive: true });
@@ -25,6 +25,7 @@ await page.click(".camp-held [data-act=camp]");
 s = await stand(page);
 ok(s.muenzen === 50 && s.tokens === 2 && s.camp.figuren.start === H, "Startgeschenk: 30 Münzen und 2 Tokens");
 ok((await page.locator(".pfad .station").count()) === 8 && (await page.locator(".station.jetzt").count()) === 1, "Pfad mit sechs Stationen, Truhe und Klassenarbeit");
+ok((await ohneIosKlick(page)).length === 0, "Camp: alles antippbar, auch auf älteren iPads");
 await foto("camp");
 
 // ---------- Station 1 ----------
@@ -43,6 +44,7 @@ await page.click("[data-act=etappe-los]");
 await setze("f-spiegel-gerade", "spiegel-figur", 4); await loese(page); await page.click("[data-act=weiter]");
 let t = await aufgabe(page), m = (await stand(page)).muenzen;
 ok(await page.locator("[data-act=pruefen]").isDisabled(), "Prüfen geht erst, wenn alle Punkte gesetzt sind");
+ok((await ohneIosKlick(page)).length === 0 && (await page.evaluate(() => { const b = document.querySelector(".gitter-fig svg").getBoundingClientRect(); return [[0.1, 0.1], [0.5, 0.5], [0.9, 0.9]].every(([x, y]) => { const e = document.elementFromPoint(b.left + x * b.width, Math.min(innerHeight - 1, b.top + y * b.height)); return e && e.tagName === "BUTTON"; }); })), "über dem ganzen Zeichenfeld liegt ein echter Knopf (älteres iPad)");
 await tippeGitter(page, t, t.loesung[0]);
 ok((await page.evaluate(() => window.__LN.ui().runde.antwort.filter(Boolean).length)) === 1, "Punkt gesetzt, genau auf dem Gitterpunkt");
 await tippeGitter(page, t, t.loesung[0]);
