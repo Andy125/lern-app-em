@@ -52,7 +52,7 @@ Auf der Startseite unten «Für Eltern: gedrückt halten» etwa zwei Sekunden la
 
 - **Fortschritt**: Bereitschaft je Thema, was noch wackelt, Übungszeit der letzten 7 Tage, Probe-Ergebnisse
 - **Plan**: Titel und Datum der nächsten Arbeit, Tagesplan bis dahin
-- **Einstellungen**: Aufgaben pro Etappe, Bewegungspause, Töne, ruhiger Modus, Vorlesen, Namen (auch der Name des Hundes zu Hause für die Warum-Texte)
+- **Einstellungen**: Aufgaben pro Etappe, Bewegungspause, Töne, ruhiger Modus, Vorlesen, Namen (auch der Name des Hundes zu Hause für die Warum-Texte), Guthaben (Münzen und Tokens von Hand eintragen)
 - **Sicherung**: Sicherungsdatei speichern und laden, Zurücksetzen
 
 ## Spielstand

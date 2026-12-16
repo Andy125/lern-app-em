@@ -1526,6 +1526,11 @@
         <label>Name eures Hundes zu Hause (für die Warum-Texte) <input id="e-hund" class="eingabe klein" value="${esc(S.hund)}" maxlength="20" placeholder="leer lassen: Name des App-Tiers, wenn es ein Hund ist"></label>
         <label>Tierart <select id="e-art" class="eingabe klein">${Object.keys(TIER.ARTEN).map((a) => `<option value="${a}" ${S.tier.art === a ? "selected" : ""}>${TIER.ARTEN[a].name}</option>`).join("")}</select></label>
         <button class="btn" data-act="namen-speichern">Namen speichern</button>
+        <h2>Guthaben</h2>
+        <p class="leise klein">Münzen und Spiel-Tokens von Hand eintragen, zum Beispiel nach einem Gerätewechsel. Der Lernfortschritt bleibt unverändert.</p>
+        <label>Münzen <input id="e-muenzen" class="eingabe klein" inputmode="numeric" pattern="[0-9]*" autocomplete="off" value="${S.muenzen}"></label>
+        <label>Tokens (höchstens 99) <input id="e-tokens" class="eingabe klein" inputmode="numeric" pattern="[0-9]*" autocomplete="off" value="${S.tokens}"></label>
+        <button class="btn" data-act="guthaben-speichern">Guthaben speichern</button>
         ${FAECHER.length > 1 ? `<h2>Fach</h2>${FAECHER.map((x) => `<button class="btn${x === f ? " haupt" : ""}" data-act="fach" data-arg="${esc(x.id)}">${esc(x.icon)} ${esc(x.name)}</button>`).join(" ")}` : ""}`;
     } else {
       const lb = S.lastBackup ? new Date(S.lastBackup).toLocaleString("de-DE") : "noch keine";
@@ -1862,6 +1867,12 @@
         if (tn) S.tier.name = tn.slice(0, 20);
         S.hund = document.getElementById("e-hund").value.trim().slice(0, 20);
         speichern(); render(); toast("Gespeichert."); return;
+      }
+      case "guthaben-speichern": {
+        const m = document.getElementById("e-muenzen").value.trim(), t = document.getElementById("e-tokens").value.trim();
+        if (!/^\d{1,5}$/.test(m) || !/^\d{1,2}$/.test(t)) { toast("Bitte ganze Zahlen eintragen, Tokens höchstens 99."); return; }
+        S.muenzen = Number(m); S.tokens = Number(t);
+        speichern(); render(); toast(`Gespeichert: ${S.muenzen} Münzen und ${S.tokens} Tokens.`); return;
       }
       case "sicherung": ui.sicherFrage = false; sicherungSpeichern(); render(); return;
       case "text-kopieren": {

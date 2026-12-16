@@ -404,6 +404,14 @@ await page.selectOption("#e-spiele", "3");
 s = await stand(page);
 ok(s.einst.etappe === 4 && s.einst.pause === false && s.einst.ruhig === true && s.einst.spieleProTag === 3, "Einstellungen gespeichert");
 ok(await page.evaluate(() => document.body.classList.contains("ruhig")), "ruhiger Modus aktiv");
+{
+  const vor = await stand(page);
+  await page.fill("#e-muenzen", "280"); await page.fill("#e-tokens", "222"); await page.click("[data-act=guthaben-speichern]");
+  ok((await stand(page)).muenzen === vor.muenzen && (await stand(page)).tokens === vor.tokens, "Guthaben: ungültige Zahl ändert nichts");
+  await page.fill("#e-muenzen", "280"); await page.fill("#e-tokens", "22"); await page.click("[data-act=guthaben-speichern]");
+  const nach = await stand(page);
+  ok(nach.muenzen === 280 && nach.tokens === 22 && nach.punkte === vor.punkte && JSON.stringify(nach.fortschritt) === JSON.stringify(vor.fortschritt) && nach.besitz.join() === vor.besitz.join(), "Guthaben: 280 Münzen und 22 Tokens eingetragen, alles andere bleibt");
+}
 await page.fill("#e-tiername", "Fuchsi");
 await page.fill("#e-hund", "Testhund");
 await page.click("[data-act=namen-speichern]");
