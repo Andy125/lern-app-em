@@ -1405,7 +1405,7 @@
     return { rekord: neu };
   }
   // Finn im Leuchtpilzwald: ein Token ist ein Level. Geschafft heißt: das nächste Level ist frei.
-  const FINN_LEVEL = 63;
+  const FINN_LEVEL = 83;
   function finnGeschafft(s, level) {
     const n = Math.max(0, Math.min(FINN_LEVEL - 1, Math.floor(Number(level) || 0) + 1));
     if (n > s.spiele.finn.stufe) { s.spiele.finn.stufe = n; return true; }
