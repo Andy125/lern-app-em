@@ -1,2 +1,2 @@
 // Versionsnummer der App. Muss zum Cache-Namen in sw.js passen (lernnest-v<n>), das prüft tools/test-version.mjs.
-window.LN_VERSION = { n: 20, date: "2026-12-17" };
+window.LN_VERSION = { n: 21, date: "2026-12-19" };
