@@ -946,6 +946,11 @@
   const gueltigesDatum = (s) => typeof s === "string" && /^\d{4}-\d{2}-\d{2}$/.test(s) && !isNaN(tagNr(s));
 
   // ---------- Spielstand ----------
+  // Turbo Kart prüft seinen Stand selbst (Level, Sterne, Zahlentor). Ohne kart.js (Logik-Tests) bleibt er unverändert erhalten.
+  function kartStand(roh) {
+    if (root.LN_KART) return root.LN_KART.standLesen(roh);
+    return Object.assign({ best: 0, runden: 0, siege: 0 }, JSON.parse(JSON.stringify(roh)));
+  }
   const STAND_V = 1;
   function defaults() {
     return {
@@ -961,7 +966,7 @@
       punkte: 0, // XP
       tokens: 0, // Spiel-Tokens für die Spielhalle
       freispiele: 0, // für geschaffte Zusatzaufgaben: sofort spielen, ohne Token und ohne Tageslimit
-      spiele: { run: { best: 0, runden: 0 }, sprung: { best: 0, runden: 0 }, kart: { best: 0, runden: 0, siege: 0 }, tauchen: { best: 0, runden: 0, entdeckt: [] }, finn: { best: 0, runden: 0, stufe: 0 }, bloecke: { best: 0, runden: 0 } }, // bloecke: altes Spiel, bleibt für alte Stände; finn.stufe: höchstes freies Level (0 = Level 1)
+      spiele: { run: { best: 0, runden: 0 }, sprung: { best: 0, runden: 0 }, kart: kartStand({}), tauchen: { best: 0, runden: 0, entdeckt: [] }, finn: { best: 0, runden: 0, stufe: 0 }, bloecke: { best: 0, runden: 0 } }, // bloecke: altes Spiel, bleibt für alte Stände; finn.stufe: höchstes freies Level (0 = Level 1)
       theme: "nacht",
       gefuettert: 0,
       besitz: [], // gekaufte Dinge (Zubehör und Zimmer)
@@ -999,7 +1004,7 @@
     s.punkte = Math.floor(zahl(raw.punkte, 0, 0));
     s.tokens = Math.floor(zahl(raw.tokens, 0, 0, 99));
     s.freispiele = Math.floor(zahl(raw.freispiele, 0, 0, 20));
-    if (istObj(raw.spiele)) for (const a of ["run", "sprung", "kart", "tauchen", "finn", "bloecke"]) if (istObj(raw.spiele[a])) { s.spiele[a] = { best: Math.floor(zahl(raw.spiele[a].best, 0, 0)), runden: Math.floor(zahl(raw.spiele[a].runden, 0, 0)) }; if (a === "kart") s.spiele.kart.siege = Math.floor(zahl(raw.spiele.kart.siege, 0, 0)); if (a === "finn") s.spiele.finn.stufe = Math.floor(zahl(raw.spiele.finn.stufe, 0, 0, FINN_LEVEL - 1)); }
+    if (istObj(raw.spiele)) for (const a of ["run", "sprung", "kart", "tauchen", "finn", "bloecke"]) if (istObj(raw.spiele[a])) { s.spiele[a] = { best: Math.floor(zahl(raw.spiele[a].best, 0, 0)), runden: Math.floor(zahl(raw.spiele[a].runden, 0, 0)) }; if (a === "kart") s.spiele.kart = kartStand(raw.spiele.kart); if (a === "finn") s.spiele.finn.stufe = Math.floor(zahl(raw.spiele.finn.stufe, 0, 0, FINN_LEVEL - 1)); }
     // Tauchen: entdeckte Meerestiere (Kennungen aus tauchen.js), ohne Doppelte
     s.spiele.tauchen.entdeckt = istObj(raw.spiele) && istObj(raw.spiele.tauchen) && Array.isArray(raw.spiele.tauchen.entdeckt) ? [...new Set(raw.spiele.tauchen.entdeckt.filter((x) => typeof x === "string" && /^[a-z]{2,20}$/.test(x)))].slice(0, 60) : [];
     if (typeof raw.theme === "string" && THEMES.some((t) => t.id === raw.theme)) s.theme = raw.theme;
