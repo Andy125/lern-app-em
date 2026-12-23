@@ -31,7 +31,7 @@ jobs:
         run: node tools/test-version.mjs
       - name: Spiele (Regeln und schaffbare Strecken)
         run: node tools/test-spiele.mjs
-      - name: Turbo Kart (24 Level mit Autopilot, Zahlentor)
+      - name: Turbo Kart (44 Level mit Autopilot, Zahlentor)
         run: node tools/test-kart.mjs
       - name: Tauchspiel
         run: node tools/test-tauchen.mjs

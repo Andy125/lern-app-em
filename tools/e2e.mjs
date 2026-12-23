@@ -152,7 +152,7 @@ ok((await page.locator(".etappe-punkt.fertig").count()) === 3, "drei Haken bei d
   // Turbo Kart: Countdown, dann fährt das Kart von selbst, Knöpfe lenken, Item-Knopf benutzt das Item
   await page.evaluate(() => { window.__LN.stand().tokens++; window.__LN.speichern(); });
   await page.click("[data-act=kart]");
-  ok((await page.locator(".ks-kachel").count()) === 24 && (await page.locator(".ks-kachel:not([disabled])").count()) === 1, "Turbo Kart: 24 Level, am Anfang ist das erste offen");
+  ok((await page.locator(".ks-kachel").count()) === 44 && (await page.locator(".ks-kachel:not([disabled])").count()) === 1, "Turbo Kart: 44 Level, am Anfang ist das erste offen");
   ok((await page.locator("[data-act=kart-tor]").count()) === 3, "Zahlentor ist am Anfang aus, nur die drei Schalter sind da");
   await page.click("[data-act=kart-tor][data-arg='an:1']");
   await page.click("[data-act=kart-tor][data-arg='bis:10']");
