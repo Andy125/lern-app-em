@@ -75,6 +75,7 @@ for (const [name, vp] of [["iPad hochkant", IPAD_HOCH], ["iPad quer", IPAD_QUER]
   await messe(page, name + " Spielhalle");
   await foto("spielhalle");
   for (const art of ["tauchen", "run", "sprung", "kart"]) {
+    if (art === "kart") { await page.click("[data-act=kart]"); await page.click("[data-act=kart-tor][data-arg='an:2']"); await messe(page, `${name} Kart-Level`); await foto("kart-level"); }
     await page.click(`[data-act=spiel-start][data-arg=${art}]`);
     await page.waitForTimeout(400);
     await messe(page, `${name} Spiel ${art}`);
@@ -86,7 +87,14 @@ for (const [name, vp] of [["iPad hochkant", IPAD_HOCH], ["iPad quer", IPAD_QUER]
     ok(r.unten <= r.hoch + 1, `${name} ${art}: Spielfeld und Knöpfe ohne Scrollen sichtbar (${Math.round(r.unten)} von ${r.hoch} px)`);
     ok(r.breit >= 200 && r.hochFeld >= 140, `${name} ${art}: Spielfeld groß genug (${Math.round(r.breit)} × ${Math.round(r.hochFeld)})`);
     await foto("spiel-" + art);
+    if (art === "kart") {
+      await page.evaluate(() => { const z = window.__LN.spiel().zustand(); z.t = 0; z.spieler.fs = z.torListe[0] - 16; });
+      await page.waitForSelector(".kart-frage"); await foto("zahlentor");
+      const passt = await page.evaluate(() => { const a = document.querySelector(".kart-frage").getBoundingClientRect(); return [...document.querySelectorAll("[data-kf]")].every((b) => { const r = b.getBoundingClientRect(); return r.top >= a.top - 1 && r.bottom <= a.bottom + 1 && r.height >= 44 && b.scrollWidth <= b.clientWidth + 1; }); });
+      ok(passt, `${name}: alle Antworten am Zahlentor passen ins Bild und sind groß genug`);
+    }
     await page.click("[data-act=spiel-abbrechen]");
+    if (art === "kart") await page.click(".spiel-ende [data-act=kart]"), await page.click("main [data-act=spielhalle]"); else
     await page.click(".spiel-ende [data-act=spielhalle]");
   }
   {

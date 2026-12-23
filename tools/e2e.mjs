@@ -112,7 +112,7 @@ ok((await page.locator(".etappe-punkt.fertig").count()) === 3, "drei Haken bei d
 {
   const tk = (await stand(page)).tokens;
   await page.click(".arcade [data-act=spielhalle]");
-  ok((await ansicht(page)) === "spielhalle" && (await page.locator("[data-act=spiel-start]").count()) === 5, "Spielhalle mit fünf Spielen");
+  ok((await ansicht(page)) === "spielhalle" && (await page.locator("[data-act=spiel-start]").count()) === 4 && (await page.locator("[data-act=kart]").count()) === 1, "Spielhalle mit fünf Spielen");
   await foto("08c-spielhalle");
   await page.click("[data-act=spiel-start][data-arg=run]");
   ok((await ansicht(page)) === "spiel" && (await stand(page)).tokens === tk - 1, "Spielen kostet einen Token");
@@ -151,6 +151,13 @@ ok((await page.locator(".etappe-punkt.fertig").count()) === 3, "drei Haken bei d
   await page.click(".spiel-ende [data-act=spielhalle]");
   // Turbo Kart: Countdown, dann fährt das Kart von selbst, Knöpfe lenken, Item-Knopf benutzt das Item
   await page.evaluate(() => { window.__LN.stand().tokens++; window.__LN.speichern(); });
+  await page.click("[data-act=kart]");
+  ok((await page.locator(".ks-kachel").count()) === 44 && (await page.locator(".ks-kachel:not([disabled])").count()) === 1, "Turbo Kart: 44 Level, am Anfang ist das erste offen");
+  ok((await page.locator("[data-act=kart-tor]").count()) === 3, "Zahlentor ist am Anfang aus, nur die drei Schalter sind da");
+  await page.click("[data-act=kart-tor][data-arg='an:1']");
+  await page.click("[data-act=kart-tor][data-arg='bis:10']");
+  ok(JSON.stringify((await stand(page)).spiele.kart.tor) === JSON.stringify({ an: 1, thema: "bilder", bis: 10, sek: 2 }), "Zahlentor eingeschaltet und gespeichert");
+  await foto("08f-kart-level");
   await page.click("[data-act=spiel-start][data-arg=kart]");
   await page.waitForTimeout(500);
   ok((await page.evaluate(() => window.__LN.spiel().zustand().t)) < 0, "Turbo Kart: erst der Countdown");
@@ -168,11 +175,33 @@ ok((await page.locator(".etappe-punkt.fertig").count()) === 3, "drei Haken bei d
   ok(await page.evaluate(() => { const f = window.__LN.spiel().zustand().spieler; return f.item == null && f.turbo > 0; }), "Turbo Kart: der Item-Knopf zündet den Turbo");
   await page.dispatchEvent("[data-spiel=item]", "mouseup");
   await foto("08g-kart");
-  await page.evaluate(() => { const z = window.__LN.spiel().zustand(); for (const f of z.fahrer) if (!f.spieler) f.fs = 0; z.spieler.fs = 3 * 600 - 2; });
+  // Zahlentor: alles steht, die schnelle richtige Antwort gibt Turbo
+  const zurFrage = async () => { await page.evaluate(() => { const z = window.__LN.spiel().zustand(); z.spieler.fs = z.torListe[z.torNr] - 16; }); await page.waitForSelector(".kart-frage"); };
+  await zurFrage();
+  const bild = await page.evaluate(() => { const z = window.__LN.spiel().zustand(); return { t: z.t, x: z.fahrer.map((f) => f.x), n: z.frage.id, opt: z.frage.optionen.length, r: z.frage.richtig }; });
+  await foto("08g-zahlentor");
+  const steht = await page.evaluate(() => { const z = window.__LN.spiel().zustand(); return { t: z.t, x: z.fahrer.map((f) => f.x) }; });
+  ok(steht.t === bild.t && steht.x.join() === bild.x.join(), "am Zahlentor stehen alle Karts und die Uhr");
+  ok(bild.n >= 1 && bild.n <= 10 && bild.opt === 4, "Frage aus dem gewählten Zahlenraum mit vier Antworten");
+  await page.evaluate(() => { const z = window.__LN.spiel(); z.zustand(); z.waehle(z.zustand().frage.richtig); });
+  await page.waitForSelector(".kart-frage", { state: "detached" });
+  const nach = await page.evaluate(() => { const z = window.__LN.spiel().zustand(); return { q: z.torStat[0], blitz: z.spieler.blitz }; });
+  ok(nach.q.ok && nach.q.schnell === nach.q.sek < 2 && nach.blitz > 0 === nach.q.schnell, "richtig und unter 2 Sekunden: Blitz-Turbo " + JSON.stringify(nach));
+  await zurFrage();
+  await page.evaluate(() => { const z = window.__LN.spiel(); z.waehle((z.zustand().frage.richtig + 1) % 4); });
+  ok((await page.textContent(".kart-frage")).includes("Merk dir:"), "falsche Antwort zeigt die Lösung");
+  await page.waitForSelector(".kart-frage", { state: "detached" });
+  ok((await page.evaluate(() => window.__LN.spiel().zustand().torStat[1].ok)) === false, "falsch: keine Belohnung, es geht einfach weiter");
+  await page.evaluate(() => { const z = window.__LN.spiel().zustand(); z.torNr = 99; for (const f of z.fahrer) if (!f.spieler) f.fs = 0; z.spieler.fs = 3 * z.S.N - 2; });
   await page.waitForSelector(".spiel-ende");
+  ok((await page.textContent(".spiel-ende")).includes("1 von 2 richtig") && (await stand(page)).spiele.kart.frei === 1 && (await stand(page)).spiele.kart.level.a1.s === 3, "Turbo Kart: drei Sterne, nächstes Level offen, Zahlentor-Ergebnis");
+  await foto("08g-kart-ende");
   ok((await page.textContent(".spiel-ende")).includes("Sieg! Platz 1.") && (await stand(page)).spiele.kart.siege === 1, "Turbo Kart: Sieg gezählt");
   ok((await stand(page)).spiele.kart.best > 1000, "Turbo Kart: Rekord gespeichert");
-  await page.click(".spiel-ende [data-act=spielhalle]");
+  await page.click(".spiel-ende [data-act=kart]");
+  ok((await page.textContent(".ks-start")).includes("Krebse kreuzen"), "Turbo Kart: das neue Level ist ausgewählt");
+  await page.click("[data-act=kart-tor][data-arg='an:0']");
+  await page.click("main [data-act=spielhalle]");
   // Finn im Leuchtpilzwald: läuft im Rahmen, ein Token ist ein Level, geschafft macht das nächste frei
   await page.evaluate(() => { window.__LN.stand().tokens++; window.__LN.speichern(); });
   await page.click("[data-act=spiel-start][data-arg=finn]");
