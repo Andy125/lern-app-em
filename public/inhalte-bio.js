@@ -84,6 +84,9 @@
     return s;
   }
 
+  // Zeichenhilfen für inhalte-bio-arbeit.js
+  root.LN_BIO = { K, R, ORANGE, knochen, bez, wirbel, hundeskelett, dreiBeine, hundegebiss };
+
   F.push({
     id: "bio",
     name: "Biologie",

@@ -223,6 +223,7 @@ label .eingabe { margin-top: 4px; }
 .luecke.voll { border-style: solid; border-color: var(--lila); background: var(--lila-hell); }
 .luecke.gewaehlt { border-color: var(--akzent); }
 .luecke.richtig { border-color: var(--gut); background: var(--gut-hell); }
+.wortbank .option.wort { min-width: 48px; }
 .wortbank { display: flex; flex-wrap: wrap; gap: 10px; margin: 8px 0; }
 .wort { min-height: 52px; }
 .wort:disabled { opacity: .3; }
@@ -665,3 +666,7 @@ body.ruhig *, body.ruhig *::before, body.ruhig *::after { animation: none !impor
 .rueckblick h2 { font-size: 18px; margin: 4px 0; }
 .rueckblick ul { margin: 4px 0; padding-left: 22px; font-size: 17px; }
 .rueck .tipp-knopf { margin-top: 8px; }
+/* Erklär-Aufgaben: Musterantwort */
+.muster { background: var(--flaeche); border-left: 4px solid var(--akzent); border-radius: 12px; padding: 10px 16px; margin: 12px 0; font-size: 18px; }
+.muster p { margin: 6px 0 0; }
+.camp-held + .camp-held { margin-top: 12px; }

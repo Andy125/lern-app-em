@@ -43,6 +43,8 @@ jobs:
         run: node tools/e2e-lernen.mjs
       - name: Klausur-Camp (Stationen, Zeichnen, Probe-Klassenarbeit)
         run: node tools/e2e-camp.mjs
+      - name: Zwei Arbeiten in einer Woche (Erdkunde und Bio)
+        run: node tools/e2e-zwei-arbeiten.mjs
       - name: Spielstand nie verlieren
         run: node tools/e2e-speicher.mjs
       - name: iPad hochkant, quer und Handy

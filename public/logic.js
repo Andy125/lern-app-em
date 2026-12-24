@@ -1235,10 +1235,24 @@
       case "lernen": return [{ titel: "Aufwärmen", art: "wdh", themen: null }, { titel: "Neues entdecken", art: "neu", themen: tag.themen }, { titel: "Festigen", art: "festigen", themen: tag.themen }];
       case "probe": return [{ titel: "Aufwärmen", art: "wdh", themen: null }, { titel: "Schwaches stärken", art: "fehler", themen: null }, { titel: "Alles gemischt", art: "mix", themen: null }];
       case "wiederholen": return [{ titel: "Fehlerkiste", art: "fehler", themen: null }, { titel: "Wackliges", art: "wdh", themen: null }, { titel: "Alles gemischt", art: "mix", themen: null }];
-      case "camp": return tag.themen.map((id) => ({ titel: "Training", art: "neu", themen: [id] }));
+      // Höchstens drei Trainings: Hat das Fach mehr Stationen, teilen sich zwei Themen eine Etappe
+      case "camp": { const T = tag.themen, n = Math.min(3, T.length); return Array.from({ length: n }, (_, i) => ({ titel: "Training", art: "neu", themen: T.slice(Math.floor((i * T.length) / n), Math.floor(((i + 1) * T.length) / n)) })); }
       case "mut": return [{ titel: "Mutmacher", art: "leicht", themen: null }];
       default: return [{ titel: "Aufwärmen", art: "wdh", themen: null }, { titel: "Üben", art: "mix", themen: tag.themen }, { titel: "Alles gemischt", art: "mix", themen: null }];
     }
+  }
+
+  // Zwei Arbeiten kurz nacheinander: Jeden Tag kommen beide Fächer dran, nicht erst das eine und dann in letzter Minute
+  // das andere. a: nächste Arbeit { fach, tag, d }, b: die Arbeit danach. Aufgewärmt wird abwechselnd (gerade: a).
+  // Kurz vor Arbeit a gehört alles diesem Fach, am Tag selbst nach dem Mutmacher schon dem nächsten.
+  const ZWEI_NAH = 7;
+  function etappenZwei(a, b, gerade) {
+    const mit = (f, liste) => liste.map((e) => Object.assign({}, e, { fach: f }));
+    if (b.d - a.d > ZWEI_NAH) return null;
+    if (a.d === 0) return b.d > 0 && b.d <= 3 ? mit(a.fach, etappenFuer(a.tag)).concat(mit(b.fach, etappenFuer(b.tag).slice(0, 3))) : null;
+    if (a.d <= 2) return null;
+    const kern = (x) => { const l = etappenFuer(x.tag); return Object.assign({}, l[Math.min(1, l.length - 1)], { fach: x.fach }); };
+    return [{ titel: "Aufwärmen", art: "wdh", themen: null, fach: (gerade ? a : b).fach }, kern(a), kern(b)];
   }
 
   // ---------- Laden, Belohnungen ----------
@@ -1371,7 +1385,7 @@
       case "serie": ist = besteSerie(s); text = `${soll} Tage in Folge geübt`; break;
       case "probe": ist = Object.keys(s.proben).reduce((a, f) => Math.max(a, ...s.proben[f].map((p) => p.prozent)), 0); text = `eine Probe-Arbeit mit ${soll} %`; break;
       case "auftraege": ist = Object.keys(s.auftraege).length; text = `${soll} Challenges geschafft`; break;
-      case "camp": ist = Object.keys(s.camp).reduce((a, f) => Math.max(a, Object.keys(s.camp[f].medaillen).filter((t) => s.camp[f].medaillen[t] >= 60).length), 0); text = "alle 6 Stationen im Camp"; break;
+      case "camp": ist = Object.keys(s.camp).reduce((a, f) => Math.max(a, Object.keys(s.camp[f].medaillen).filter((t) => s.camp[f].medaillen[t] >= 60).length), 0); text = "sechs Stationen in einem Klausur-Camp"; break;
       case "freunde": ist = Object.keys(s.freunde).length; text = `${soll} Hundefreunde`; break;
     }
     return { ist: Math.min(ist, soll), soll, ok: ist >= soll, text };
@@ -1498,7 +1512,7 @@
     TYPEN, fachTeile, teilById, auftraege, auftragErledigt, modi, modusFuerStufe, makeTask, check, alleBegriffe, gruppenListe, kategorien,
     heuteISO, tageBis, plusTage, gueltigesDatum,
     defaults, migrate, record, geraten, faellig, faelligeTeile, ABSTAND_TAGE, verwechslung, teilStand, bereitschaft, wackelt, sterneFuer,
-    buildEtappe, buildProbe, planListe, planTag, etappenFuer,
+    buildEtappe, buildProbe, planListe, planTag, etappenFuer, etappenZwei,
     levelStart, level, rang, RAENGE, THEMES, tokenNoetig, spielStart, spielEnde, FINN_LEVEL, finnGeschafft,
     SHOP, laden, shopDing, kaufe, RAEUME, raumVon, stelle, wechsleRaum, imRaum, FREUNDE, freund, bedingung, einladen, freundschaftsTag, anziehen, besteSerie, varianten, teileVon, ueberlappt, STUFEN, stufe, LOHN, erklaerungGeschafft,
     GEO, geoSvg, gerade, geoPx: px, lageVon, imBild,

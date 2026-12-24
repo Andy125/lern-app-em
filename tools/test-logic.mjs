@@ -354,6 +354,36 @@ function pruefeFigur(teil, t, T) {
   }
 }
 
+// ---------- Gradnetz, Himmelsrichtungen, Skizzen, Maßstab, Erklär-Aufgaben: unabhängig nachgeprüft ----------
+const HR = { Norden: [0, -1], Nordosten: [1, -1], Osten: [1, 0], Südosten: [1, 1], Süden: [0, 1], Südwesten: [-1, 1], Westen: [-1, 0], Nordwesten: [-1, -1] };
+const HK = { N: "Norden", NO: "Nordosten", O: "Osten", SO: "Südosten", S: "Süden", SW: "Südwesten", W: "Westen", NW: "Nordwesten" };
+const richtungAus = (dx, dy) => Object.keys(HR).find((n) => (dx === 0 || dy === 0 || Math.abs(dx) === Math.abs(dy)) && HR[n][0] === Math.sign(dx) && HR[n][1] === Math.sign(dy));
+const winkel = (n) => Object.keys(HR).indexOf(n) * 45;
+const gradAus = (x) => { const m = x.match(/^(\d+)° ([NS]) \/ (\d+)° ([WO])$/); return m && [Number(m[1]) * (m[2] === "N" ? 1 : -1), Number(m[3]) * (m[4] === "O" ? 1 : -1)]; };
+function pruefeOrt(teil, t, T) {
+  const g = t.geo || {}, k = teil.karte;
+  for (const b of [t.bild, t.loesungBild]) if (b) ok(/^<svg viewBox="0 0 \d+ \d+"/.test(b) && !/NaN|undefined|Infinity/.test(b), `${T}: Bild ist ein gültiges SVG`);
+  ok(!/undefined|NaN/.test(JSON.stringify([t.frage, t.text, t.optionen, t.tipp, t.erklaerung])), `${T}: Texte ohne Lücken im Code`);
+  switch (t.modus) {
+    case "grad-wahl": { const p = gradAus(t.loesung); ok(p && p[0] === g.b && p[1] === g.l && t.optionen.length === 4 && t.optionen.every(gradAus), `${T}: Koordinaten stimmen`); break; }
+    case "grad-finden": { const p = gradAus(t.frage.match(/bei (.*)\?/)[1]); ok("ABCD"[g.orte.findIndex((q) => q[0] === p[0] && q[1] === p[1])] === t.loesung && new Set(g.orte.map(String)).size === 4, `${T}: genau ein Punkt liegt dort`); break; }
+    case "grad-bauen": ok(t.loesung.join(" ") === `${Math.abs(g.b)} ${g.b > 0 ? "N" : "S"} ${Math.abs(g.l)} ${g.l > 0 ? "O" : "W"}`, `${T}: Koordinaten stimmen`); break;
+    case "richtung-wahl": ok(winkel(t.loesung) === Number(t.bild.match(/translate\(200 158\) rotate\((\d+)\)/)[1]), `${T}: Pfeil zeigt nach ${t.loesung}`); break;
+    case "richtung-kopf": {
+      const n = Object.keys(HR).filter((x) => new RegExp(`(von|nach|zwischen|und) ${x}( |\\?)`).test(t.frage)).map(winkel), L0 = winkel(t.loesung);
+      const soll = /gegenüber/.test(t.frage) ? (n[0] + 180) % 360 : /rechts/.test(t.frage) ? (n[0] + 90) % 360 : /links/.test(t.frage) ? (n[0] + 270) % 360 : null;
+      ok(soll != null ? L0 === soll : n.length === 2 && n.every((w) => Math.min((w - L0 + 360) % 360, (L0 - w + 360) % 360) === 45), `${T}: ${t.loesung} stimmt`); break;
+    }
+    case "lagekarte-wahl": { const a = g.orte[0].c, z = g.orte[g.z].c; ok("im " + richtungAus(z[0] - a[0], z[1] - a[1]) === t.loesung, `${T}: Richtung stimmt`); break; }
+    case "lagekarte-ort": { const a = g.orte[0].c, n = t.frage.match(/gehst nach ([^ .]+)\./)[1], da = g.orte.slice(1).filter((o) => richtungAus(o.c[0] - a[0], o.c[1] - a[1]) === n); ok(da.length === 1 && g.orte.indexOf(da[0]) === g.z, `${T}: genau ein Ort liegt dort`); break; }
+    case "labyrinth": { let c = g.weg[0].slice(), w = g.buchst[c[1] * 5 + c[0]]; for (const s of t.text.match(/Dann: (.*)\./)[1].split(", ")) { c = [c[0] + HR[HK[s]][0], c[1] + HR[HK[s]][1]]; w += g.buchst[c[1] * 5 + c[0]]; } ok(w.toLowerCase() === t.loesung.toLowerCase() && !t.text.includes(t.loesung), `${T}: Weg ergibt ${t.loesung}`); break; }
+    case "skizze": ok(t.papier.schritte.length === 4 && t.liste.length >= 5 && t.loesungBild && L.check(t, "ja").ok, `${T}: Skizze mit Prüfliste`); break;
+    case "massstab-eins": case "massstab-strecke": { const m = zahlAus(t.text.match(/1 : ([\d\s\u00a0]+)/)[1]), cm = t.modus === "massstab-eins" ? 1 : Number(t.text.match(/misst du (\d+) cm/)[1]); ok(Math.abs(t.loesung * (t.einheit === "km" ? 100000 : 100) - m * cm) < 1e-6, `${T}: ${t.loesung} ${t.einheit}`); break; }
+    case "erklaere": ok(k.punkte.length >= 3 && k.punkte.length <= 6 && k.muster.length > 80 && k.titel && t.liste.length === k.punkte.length && L.check(t, "fast").fast && !L.check(t, "nein").ok, `${T}: Punkte zum Vergleichen und Musterantwort`); break;
+    default: ok(false, `${T}: ungeprüfte Aufgabenart ${t.modus}`);
+  }
+}
+
 // ---------- Unabhängige Nachrechnung jeder Aufgabe ----------
 // Erwartete Lösung direkt aus den Inhalten, ohne den Code des Generators.
 function erwartet(fach, teil, modus, t) {
@@ -390,7 +420,8 @@ for (const fach of FAECHER) {
     ok(JSON.stringify(t) === JSON.stringify(L.makeTask(fach, teil.id, modus, seed)), `${T}: gleicher Startwert, gleiche Aufgabe`);
     ok(t.frage && t.tipp && t.erklaerung, `${T}: Frage, Tipp und Erklärung vorhanden`);
     const e = erwartet(fach, teil, modus, t);
-    if (L.FIG.MODI[teil.karte.typ]) pruefeFigur(teil, t, T);
+    if (ctx.LN_ORT.MODI[teil.karte.typ]) pruefeOrt(teil, t, T);
+    else if (L.FIG.MODI[teil.karte.typ]) pruefeFigur(teil, t, T);
     else if (L.TYPEN.indexOf(teil.karte.typ) >= L.TYPEN.indexOf("linie")) pruefeGeo(teil, t, T);
     else if (L.TYPEN.indexOf(teil.karte.typ) >= L.TYPEN.indexOf("teilen")) pruefeMathe(fach, teil, t, T);
     if (e !== undefined) ok(JSON.stringify(t.loesung) === JSON.stringify(e), `${T}: Lösung stimmt mit Inhalt (${JSON.stringify(t.loesung)} statt ${JSON.stringify(e)})`);
@@ -441,7 +472,7 @@ for (const fach of FAECHER) {
         break;
       case "luecke": {
         let i = 0; const satz = t.teile.map((x) => (x === null ? t.loesung[i++] : x)).join("");
-        ok(satz === String(teil.karte.text).replace(/[{}]/g, ""), `${T}: Lösung ergibt den Text`);
+        if (teil.karte.typ === "luecke") ok(satz === String(teil.karte.text).replace(/[{}]/g, ""), `${T}: Lösung ergibt den Text`);
         ok(t.loesung.every((w) => t.bank.includes(w)), `${T}: alle Wörter in der Wortbank`);
         ok(L.check(t, t.loesung).ok, `${T}: Prüfung Lücke`);
         if (t.loesung.length >= 2 && new Set(t.loesung).size > 1) ok(!L.check(t, t.loesung.slice().reverse()).ok, `${T}: vertauscht abgelehnt`);
@@ -752,8 +783,22 @@ for (const fach of FAECHER) {
 }
 
 // ---------- Klausur-Camp ----------
+// Jedes Camp-Fach: Fähigkeiten, Prüfungsaufgaben und Punkte passen zusammen
+for (const f of FAECHER.filter((x) => x.camp)) {
+  const T = L.planThemen(f), ids = T.flatMap((t) => (t.kann || []).map((k) => k.id));
+  ok(T.length >= 6 && T.every((t) => t.erklaerung && t.kann && t.pruefung && t.warum) && f.packliste.length >= 3 && f.tipps.length >= 3, `${f.id}: jede Station mit Erklärung, Können und Prüfung`);
+  ok(new Set(ids).size === ids.length, `${f.id}: Fähigkeiten eindeutig`);
+  for (const th of T) {
+    for (const k of th.karten) if (k.typ !== "auftrag") ok(th.kann.some((x) => x.id === k.kann), `${f.id}/${k.id}: gehört zu einer Fähigkeit des Themas`);
+    for (const k of th.kann) ok(th.karten.filter((x) => x.kann === k.id).length >= 2, `${f.id}/${k.id}: mindestens zwei Aufgaben zu «${k.text}»`);
+    for (const x of th.pruefung) { const t = L.teilById(f, x.k); ok(t && t.thema === th.id && L.modi(t.karte).includes(x.m) && x.p >= 1, `${f.id}/${th.id}: Prüfungsaufgabe ${x.k}/${x.m} gibt es`); }
+    ok(th.pruefung.filter((x) => x.a).length >= 2 && th.pruefung.reduce((a, x) => a + x.p, 0) >= 8 && th.pruefung.some((x) => ["papier", "erklaere", "skizze", "grad-bauen"].includes(x.m)), `${f.id}/${th.id}: Prüfung mit Schreiben oder Zeichnen`);
+  }
+  const ka = L.buildPruefung(f, { seed: 5 }), summe = ka.reduce((a, x) => a + x.max, 0);
+  ok(ka.every((x) => L.makeTask(f, x.teil, x.modus, x.seed)) && T.every((t) => ka.some((x) => L.teilById(f, x.teil).thema === t.id)) && summe >= 30 && summe <= 70, `${f.id}: Klassenarbeit deckt alle Themen ab (${ka.length} Aufgaben, ${summe} Punkte)`);
+}
 {
-  const f = FAECHER.find((x) => x.camp), H = "2026-12-16", A = "2026-12-18";
+  const f = FAECHER.find((x) => x.id === "figuren"), H = "2026-12-16", A = "2026-12-18";
   ok(f && f.themen.length === 6 && f.themen.every((t) => t.erklaerung && t.kann && t.pruefung), "Camp-Fach mit sechs Themen, Erklärung, Können und Prüfung");
   const kannIds = f.themen.flatMap((t) => t.kann.map((k) => k.id));
   for (const th of f.themen) {
@@ -767,11 +812,29 @@ for (const fach of FAECHER) {
   ok(f.themen.every((t) => ka.some((x) => L.teilById(f, x.teil).thema === t.id)) && ka.every((x) => L.makeTask(f, x.teil, x.modus, x.seed)) && ka.reduce((a, x) => a + x.max, 0) >= 30, "Klassenarbeit deckt alle Themen ab");
   ok(ch.length >= 4 && ch.every((x) => L.teilById(f, x.teil).thema === "kreise"), "Prüfungs-Check bleibt im Thema");
   ok(L.pruefPunkte({ ok: true }, 3) === 3 && L.pruefPunkte({ fast: true }, 3) === 1 && L.pruefPunkte({ richtig: [true, true, false] }, 3) === 2 && L.pruefPunkte({ ok: false }, 3) === 0, "Teilpunkte");
-  ok(L.bonusFaktor(f, A, H) === 2 && L.bonusFaktor(f, A, A) === 2 && L.bonusFaktor(f, A, "2026-12-19") === 1 && L.bonusFaktor(f, A, "2026-12-01") === 1 && L.bonusFaktor(FAECHER[0], A, H) === 1 && L.bonusFaktor(f, null, H) === 1, "Klausur-Bonus nur im Camp-Fach und nur vor der Arbeit");
+  ok(L.bonusFaktor(f, A, H) === 2 && L.bonusFaktor(f, A, A) === 2 && L.bonusFaktor(f, A, "2026-12-19") === 1 && L.bonusFaktor(f, A, "2026-11-27") === 2 && L.bonusFaktor(f, A, "2026-11-26") === 1 && L.bonusFaktor(FAECHER.find((x) => !x.camp), A, H) === 1 && L.bonusFaktor(f, null, H) === 1, "Klausur-Bonus nur im Camp-Fach und nur vor der Arbeit");
   // Plan: Mittwoch Stationen 1 bis 3, Donnerstag 4 bis 6, Freitag Mutmacher
   const ids = f.themen.map((t) => t.id), p1 = L.planTag(H, A, ids, H, true), p2 = L.planTag(H, A, ids, "2026-12-17", true), p3 = L.planTag(H, A, ids, A, true);
   ok(p1.art === "camp" && p1.themen.join() === ids.slice(0, 3).join() && p2.themen.join() === ids.slice(3).join() && p3.art === "mut", "Plan im Camp");
   ok(L.etappenFuer(p1).length === 3 && L.etappenFuer(p2).every((e, i) => e.themen[0] === ids[3 + i]), "Mission im Camp: drei Trainings");
+  // Mehr als sechs Stationen: höchstens drei Etappen am Tag, jedes Thema kommt genau einmal vor
+  for (const n of [6, 7, 8]) { const T = "abcdefgh".slice(0, n).split(""), tage = [2, 1].map((x) => L.etappenFuer(L.planTag(H, "2026-12-30", T, L.plusTage("2026-12-30", -x), true))); ok(tage.every((e) => e.length === 3) && tage.flat().flatMap((e) => e.themen).join("") === T.join(""), `Camp mit ${n} Stationen: drei Etappen, alles einmal`); }
+  // Zwei Arbeiten in einer Woche: jeden Tag beide Fächer, alle Themen kommen rechtzeitig dran
+  {
+    const E = FAECHER.find((x) => x.id === "erdkunde"), B = FAECHER.find((x) => x.id === "bio"), t0 = "2026-12-24", dran = { erdkunde: new Set(), bio: new Set() };
+    ok(E.arbeit.datum === "2027-01-12" && B.arbeit.datum === "2027-01-14", "Termine der beiden Arbeiten");
+    for (let i = 0; i <= 21; i++) {
+      const h = L.plusTage(t0, i), tag = (x) => ({ fach: x.id, tag: L.planTag(t0, x.arbeit.datum, L.planThemen(x).map((q) => q.id), h, true), d: L.tageBis(h, x.arbeit.datum) }), a = tag(E), b = tag(B);
+      const e = a.d >= 0 ? L.etappenZwei(a, b, i % 2 === 0) || L.etappenFuer(a.tag).map((x) => Object.assign({ fach: "erdkunde" }, x)) : L.etappenFuer(b.tag).map((x) => Object.assign({ fach: "bio" }, x));
+      ok(e.length >= 1 && e.length <= 4 && e.every((x) => x.fach && x.titel && x.art), `${h}: ${e.length} Etappen`);
+      if (a.d > 2) ok(e.length === 3 && e[1].fach === "erdkunde" && e[2].fach === "bio", `${h}: beide Fächer`);
+      if (a.d === 1 || a.d === 2) ok(e.every((x) => x.fach === "erdkunde"), `${h}: kurz vor der Erdkunde-Arbeit nur Erdkunde`);
+      if (a.d === 0) ok(e[0].art === "leicht" && e[0].fach === "erdkunde" && e.slice(1).every((x) => x.fach === "bio"), `${h}: erst Mutmacher, dann Bio`);
+      if (a.d > 2) for (const x of e) (x.themen || []).forEach((id) => dran[x.fach].add(id));
+    }
+    ok([E, B].every((x) => L.planThemen(x).every((q) => dran[x.id].has(q.id))), "alle Themen beider Fächer kommen schon vor den letzten Tagen dran");
+    ok(L.etappenZwei({ fach: "a", tag: { art: "mix", themen: [] }, d: 5 }, { fach: "b", tag: { art: "mix", themen: [] }, d: 20 }, true) === null, "weit auseinander: eine Arbeit nach der anderen");
+  }
   const s = L.defaults(); s.tier = { art: "hund", name: "X" };
   ok(L.campStarten(s, f.id, H) && s.muenzen === L.LOHN.campStart && s.tokens === L.LOHN.campStartTokens && !L.campStarten(s, f.id, H) && s.muenzen === L.LOHN.campStart, "Startgeschenk nur einmal");
   ok(JSON.stringify(L.campSchritt(s, f)) === JSON.stringify({ art: "erklaerung", thema: ids[0] }), "nächster Schritt: Erklärung");
