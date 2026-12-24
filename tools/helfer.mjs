@@ -177,9 +177,15 @@ export async function falsch(page) {
   return t;
 }
 
+// Etappe starten; neue Vokabeln, Begriffe und Bilder zeigt die App vorher unter «Neu für dich»
+export async function etappeLos(page) {
+  await page.click("[data-act=etappe-los]");
+  if ((await ansicht(page)) === "neu") await page.click("[data-act=neu-los]");
+}
+
 // Eine ganze Etappe richtig spielen (ab Etappen-Start), liefert die Anzahl Aufgaben
 export async function spieleEtappe(page, { fehlerBei = [] } = {}) {
-  await page.click("[data-act=etappe-los]");
+  await etappeLos(page);
   let n = 0;
   while ((await ansicht(page)) === "runde") {
     const status = await page.evaluate(() => window.__LN.ui().runde.status);

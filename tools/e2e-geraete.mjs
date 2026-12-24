@@ -2,7 +2,7 @@
 // (sonst zoomt Safari beim Tippen). Jede Aufgabenart wird einmal angezeigt.
 // Aufruf: node tools/e2e-geraete.mjs [ordner-für-screenshots]
 import fs from "node:fs";
-import { oeffne, einrichten, ansicht, loese, pruefer, ohneIosKlick, IPAD_HOCH, IPAD_QUER, HANDY, langDruecken } from "./helfer.mjs";
+import { oeffne, einrichten, ansicht, loese, pruefer, ohneIosKlick, IPAD_HOCH, IPAD_QUER, HANDY, langDruecken, etappeLos } from "./helfer.mjs";
 import { starteServer, starteBrowser } from "./server.mjs";
 
 const bilder = process.argv[2];
@@ -40,7 +40,7 @@ for (const [name, vp] of [["iPad hochkant", IPAD_HOCH], ["iPad quer", IPAD_QUER]
     if (faecher.length > 1) await page.click(`[data-act=fach][data-arg=${fid}]`);
     await page.click("[data-act=themen]");
     await page.click('[data-act=thema][data-arg=""]');
-    await page.click("[data-act=etappe-los]");
+    await etappeLos(page);
     const teile = await page.evaluate((fid) => { const f = window.LN_FAECHER.find((x) => x.id === fid); return window.LN.fachTeile(f).map((t) => ({ id: t.id, modi: [...new Set(window.LN.modi(t.karte))] })); }, fid);
     for (const t of teile) for (const m of t.modi) {
       if (arten.has(m)) continue;

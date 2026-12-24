@@ -537,9 +537,26 @@ for (const roh of [null, undefined, "kaputt", 42, [], { muenzen: "abc" }, { fort
   L.record(s, "f", "x", true, "2026-11-13");
   ok(!s.fehler.f.includes("x"), "zweimal hintereinander richtig: raus aus der Kiste");
   for (let i = 0; i < 6; i++) L.record(s, "f", "y", true, "2026-11-13");
+  ok(s.fortschritt.f.y.box === 2, "an einem Tag höchstens Box 2, auch nach sechs richtigen Antworten");
+  for (let i = 0; i < 3; i++) for (let j = 0; j < 2; j++) L.record(s, "f", "y", true, L.plusTage("2026-11-13", i + 1));
+  ok(s.fortschritt.f.y.box === 5, "an anderen Tagen geht es je eine Box weiter");
   const st = s.fortschritt.f.y.sterne;
-  L.record(s, "f", "y", false, "2026-11-14"); L.record(s, "f", "y", false, "2026-11-14");
+  L.record(s, "f", "y", false, "2026-11-17"); L.record(s, "f", "y", false, "2026-11-17");
   ok(st === 3 && s.fortschritt.f.y.sterne === 3, "Sterne gehen nicht verloren");
+  // Tipp geholt: kein Fehler, aber auch kein Fortschritt
+  L.record(s, "f", "z", true, "2026-11-13"); L.record(s, "f", "z", true, "2026-11-13", { tipp: true });
+  ok(s.fortschritt.f.z.box === 1 && !s.fehler.f.includes("z") && s.fortschritt.f.z.reihe === 0, "mit Tipp gelöst: Box bleibt, keine Fehlerkiste");
+  // Wiederholung gleich nach der Lösung zählt nicht als gekonnt
+  L.record(s, "f", "w", false, "2026-11-13"); L.record(s, "f", "w", true, "2026-11-13", { nochmal: true });
+  ok(s.fortschritt.f.w.box === 0 && s.fortschritt.f.w.reihe === 0 && s.fehler.f.includes("w"), "direkt nach der Lösung richtig: zählt noch nicht");
+  // Geraten: morgen wieder dran, Sterne bleiben
+  for (let i = 0; i < 4; i++) L.record(s, "f", "g", true, L.plusTage("2026-11-10", i));
+  const gs = s.fortschritt.f.g.sterne; L.geraten(s, "f", "g");
+  ok(s.fortschritt.f.g.box === 1 && s.fortschritt.f.g.sterne === gs && !L.geraten(s, "f", "unbekannt"), "geraten: zurück auf Box 1, Sterne bleiben");
+  // Fälligkeit nach Abstand
+  const p = (box, last) => ({ box, last, n: 1 });
+  ok(L.faellig(p(1, "2026-11-13"), "2026-11-14") && !L.faellig(p(2, "2026-11-13"), "2026-11-14") && !L.faellig(p(4, "2026-11-13"), "2026-11-21") && L.faellig(p(4, "2026-11-13"), "2026-11-22"), "je sicherer, desto später wieder dran");
+  ok(!L.faellig({ box: 0, last: null, n: 0 }, "2026-11-13") && L.faellig(p(5, "2027-01-01"), "2026-11-13") && L.faellig(p(3, null), "2026-11-13"), "nie Geübtes ist nicht fällig, unklares Datum schon");
 }
 {
   const s = L.defaults(); s.muenzen = 4;
@@ -652,7 +669,32 @@ for (const fach of FAECHER) {
   ok(p.every((x) => !fach.themen.find((t) => t.id === L.teilById(fach, x.teil).thema).bonus) || L.planThemen(fach).some((t) => t.bonus), `${fach.id}: Probe ohne Bonus-Themen`);
   ok(p.every((x) => L.makeTask(fach, x.teil, x.modus, x.seed)), `${fach.id}: Probe-Aufgaben entstehen`);
   ok(p.every((x) => L.teilById(fach, x.teil).karte.typ !== "teilen" || x.modus === "teilen-ergebnis"), `${fach.id}: in der Probe wird auf Papier geteilt`);
-  for (let i = 0; i < 6; i++) for (const x of L.fachTeile(fach)) L.record(s, fach.id, x.id, true, "2026-11-13");
+  // Festigen: erst das Neue von heute, nicht schon wieder Neues
+  {
+    const s2 = L.defaults(), H2 = "2026-11-13";
+    const neu = L.buildEtappe(fach, s2, { n: 6, seed: 5, art: "neu", themen: [th], heute: H2 });
+    neu.forEach((x, i) => L.record(s2, fach.id, x.teil, i !== 2, H2));
+    const fe = L.buildEtappe(fach, s2, { n: 6, seed: 6, art: "festigen", themen: [th], heute: H2 });
+    ok(fe.length === neu.length && fe.every((x) => neu.some((y) => y.teil === x.teil)), `${fach.id}: Festigen übt das Neue von heute`);
+    // Aufwärmen: Überfälliges vor dem, was noch Zeit hat
+    const a = neu[0].teil, spaeter = L.plusTage(H2, 9), s3 = L.defaults();
+    L.fachTeile(fach).slice(0, 10).forEach((x) => { for (let i = 0; i < 5; i++) L.record(s3, fach.id, x.id, true, L.plusTage(H2, i)); });
+    const alt = L.fachTeile(fach)[11] || L.fachTeile(fach)[0]; L.record(s3, fach.id, alt.id, true, H2);
+    const w2 = L.buildEtappe(fach, s3, { n: 6, seed: 7, art: "wdh", heute: spaeter });
+    ok(a && w2.some((x) => x.teil === alt.id), `${fach.id}: Aufwärmen nimmt zuerst, was fällig ist`);
+  }
+  // Verwechslung: Der Hinweis nennt nie die Lösung und nur, was wirklich in den Inhalten steht
+  {
+    let mit = 0;
+    for (const x of L.fachTeile(fach)) for (const m of L.modi(x.karte)) {
+      const t = L.makeTask(fach, x.id, m, 3); if (!t) continue;
+      const falsche = t.art === "wahl" ? t.optionen.filter((o) => o !== t.loesung) : t.art === "tippen" ? (x.karte.marken || x.karte.gebiete).map((g) => g.nr).filter((n) => n !== t.loesung) : t.art === "zahl" ? [t.loesung + 1] : [];
+      for (const o of falsche) { const v = L.verwechslung(fach, t, o); if (v) { mit++; ok(!/undefined|NaN|object/.test(v), `${t.id}: Verwechslung «${v}»`); } }
+      if (t.art === "wahl") ok(L.verwechslung(fach, t, t.loesung) === "", `${t.id}: zur Lösung kein Verwechslungs-Hinweis`);
+    }
+    if (["bio", "englisch", "erdkunde", "merkliste"].includes(fach.id)) ok(mit > 20, `${fach.id}: Verwechslungen werden erklärt (${mit})`);
+  }
+  for (let i = 0; i < 6; i++) for (const x of L.fachTeile(fach)) L.record(s, fach.id, x.id, true, L.plusTage("2026-11-13", i));
   ok(L.bereitschaft(s, fach) === 100, `${fach.id}: alles sicher = 100 %`);
 }
 

@@ -2,7 +2,7 @@
 // Tier, Fehlerkiste, Frei üben, Lernkarten, Probe) und prüft die Eltern-Übersicht.
 // Aufruf: node tools/e2e.mjs [ordner-für-screenshots]
 import fs from "node:fs";
-import { oeffne, einrichten, aufgabe, ansicht, stand, loese, falsch, spieleEtappe, langDruecken, levelUpZu, pruefer, VERSION } from "./helfer.mjs";
+import { oeffne, einrichten, aufgabe, ansicht, stand, loese, falsch, spieleEtappe, langDruecken, levelUpZu, pruefer, VERSION, etappeLos } from "./helfer.mjs";
 
 const bilder = process.argv[2];
 if (bilder) fs.mkdirSync(bilder, { recursive: true });
@@ -37,7 +37,7 @@ ok((await ansicht(page)) === "etappe-start" && (await page.textContent("main")).
 const etappenFach = await page.evaluate(() => window.__LN.ui().runde.etappen.map((e) => e.fach));
 ok(etappenFach[0] !== etappenFach[1] && etappenFach[1] === etappenFach[2], `gemeinsame Mission: Aufwärmen im einen Fach, Schwerpunkt im anderen (${etappenFach.join(", ")})`);
 await keinPlatzhalter("Etappe 1");
-await page.click("[data-act=etappe-los]");
+await etappeLos(page);
 await foto("03-aufgabe");
 // erste Aufgabe: einmal falsch, dann richtig
 let t = await falsch(page);
@@ -463,7 +463,7 @@ ok((await page.locator("[data-act=sag-en]").count()) >= 15, "jede Vokabel zum An
 await heim();
 await page.click("[data-act=themen]");
 await page.click("[data-act=thema][data-arg=hunde-englisch]");
-await page.click("[data-act=etappe-los]");
+await etappeLos(page);
 await page.evaluate(() => { const R = window.__LN.ui().runde; R.specs.splice(R.i + 1, 0, { teil: "w2-dog", modus: "de-en-schreiben", seed: 1 }); });
 await loese(page); await page.click("[data-act=weiter]");
 t = await aufgabe(page);
@@ -529,7 +529,7 @@ await page.evaluate((H) => { const s = window.__LN.stand(); const F = window.LN_
   window.__LN.speichern(); }, H);
 await page.click("[data-act=themen]");
 await page.click("[data-act=thema][data-arg=ozeane]");
-if (await page.locator("[data-act=etappe-los]").count()) await page.click("[data-act=etappe-los]");
+if (await page.locator("[data-act=etappe-los]").count()) await etappeLos(page);
 let wt = null;
 for (let i = 0; i < 12 && (await ansicht(page)) === "runde"; i++) {
   const t = await aufgabe(page);
@@ -563,7 +563,7 @@ if (await page.locator("[data-act=erkl]").count()) {
   ok((await page.textContent("main")).includes("Bären"), "Eselsbrücken: Bern und der Bär");
   await page.click("[data-act=erkl-fertig]");
 }
-if (await page.locator("[data-act=etappe-los]").count()) await page.click("[data-act=etappe-los]");
+if (await page.locator("[data-act=etappe-los]").count()) await etappeLos(page);
 const fs0 = (await stand(page)).freispiele;
 let eu = 0, euKarte = false;
 while ((await ansicht(page)) === "runde" && eu < 20) {

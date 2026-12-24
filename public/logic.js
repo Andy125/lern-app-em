@@ -937,6 +937,25 @@
     return { ok: false };
   }
 
+  // Nach einer falschen Antwort: Was hat das Kind stattdessen gewählt? «Knie» ist Nummer 5, «to ride» heißt «reiten» …
+  // So lernt es aus der Verwechslung gleich beide Sachen. Leer, wenn es dazu nichts Sicheres zu sagen gibt.
+  function verwechslung(fach, t, a) {
+    const teil = teilById(fach, t.teil); if (!teil || a == null || typeof a === "object" || a === t.loesung) return "";
+    const k = teil.karte, wahl = String(a), karten = fach.themen.flatMap((th) => th.karten);
+    const fragen = (x) => karten.find((y) => y !== k && y.typ === "frage" && y.schreiben && y.antwort === x);
+    switch (t.modus) {
+      case "bild-wahl": { const m = k.marken.find((x) => x.begriff === wahl); return m && m.nr !== t.loesung ? `«${wahl}» ist Nummer ${m.nr}.` : ""; }
+      case "bild-tippen": case "welt-tippen": { const m = (k.marken || k.gebiete).find((x) => x.nr === Number(a)); return m && m.nr !== t.loesung ? `Du hast «${m.begriff}» angetippt.` : ""; }
+      case "begriff-wahl": { const y = karten.find((x) => x !== k && x.typ === "begriff" && x.begriff === wahl); return y ? `«${wahl}» bedeutet: ${y.bedeutung}` : ""; }
+      case "erklaerung-wahl": { const y = karten.find((x) => x !== k && x.typ === "begriff" && x.bedeutung === wahl); return y ? `Das ist die Erklärung für «${y.begriff}».` : ""; }
+      case "en-de-wahl": { const y = vokabelnFach(fach).find((x) => x !== k && x.de === wahl); return y ? `«${wahl}» heißt auf Englisch «${y.en}».` : ""; }
+      case "de-en-wahl": { const y = vokabelnFach(fach).find((x) => x !== k && x.en === wahl); return y ? `«${wahl}» heißt auf Deutsch «${y.de}».` : ""; }
+      case "frage-wahl": { const y = fragen(wahl); return y ? `«${wahl}» passt zu dieser Frage: ${y.frage}` : ""; }
+      case "zahl": { const n = parseZahl(wahl), y = karten.find((x) => x !== k && x.typ === "zahl" && /«[^»]+»/.test(k.frage) && x.antwort === n && x.frage.replace(/«[^»]+»/, "") === k.frage.replace(/«[^»]+»/, "")); return y ? `Zur ${n} gehört ${y.frage.match(/«[^»]+»/)[0]}.` : ""; }
+    }
+    return "";
+  }
+
   // ---------- Datum ----------
   const pad = (n) => String(n).padStart(2, "0");
   function heuteISO(d) { d = d || new Date(); return d.getFullYear() + "-" + pad(d.getMonth() + 1) + "-" + pad(d.getDate()); }
@@ -1053,21 +1072,47 @@
   // ---------- Fortschritt ----------
   const sterneFuer = (box) => (box >= 5 ? 3 : box >= 3 ? 2 : box >= 1 ? 1 : 0);
   function teilStand(s, fachId, teilId) { const f = s.fortschritt[fachId] || {}; return f[teilId] || { box: 0, sterne: 0, n: 0, ok: 0, reihe: 0, last: null }; }
+  // Verteiltes Wiederholen: So viele Tage wartet ein Lernteil je Box, bis er wieder dran ist (kurz bevor man ihn vergisst)
+  const ABSTAND_TAGE = [0, 1, 2, 4, 9, 21];
+  const faellig = (p, heute) => {
+    if (!p.n) return false;
+    if (!p.last) return true;
+    const d = tageBis(p.last, heute);
+    return d < 0 || d >= ABSTAND_TAGE[p.box]; // Datum in der Zukunft (Uhr verstellt): lieber wiederholen
+  };
+  const faelligeTeile = (s, fach, heute) => fachTeile(fach).filter((t) => faellig(teilStand(s, fach.id, t.id), heute));
   // Ergebnis einer Aufgabe eintragen. ersterVersuch: ohne Fehler gelöst. Sterne gehen nie verloren.
-  function record(s, fachId, teilId, ersterVersuch, heute) {
+  // An einem Tag steigt ein Lernteil höchstens bis Box 2. Weiter hoch geht es erst an einem anderen Tag und dann einmal
+  // am Tag: Was man fünfmal hintereinander weiß, weiß man morgen noch lange nicht.
+  // opt.tipp: mit Tipp gelöst. Kein Fehler (Hilfe holen ist klug), aber auch noch nicht allein gekonnt.
+  // opt.nochmal: Wiederholung in derselben Etappe, gleich nach der Lösung. Zählt als Übung, nicht als gekonnt.
+  function record(s, fachId, teilId, ersterVersuch, heute, opt) {
+    opt = opt || {};
     const f = s.fortschritt[fachId] || (s.fortschritt[fachId] = {});
     const p = f[teilId] || (f[teilId] = { box: 0, sterne: 0, n: 0, ok: 0, reihe: 0, last: null });
+    const heuteSchon = !!heute && p.last === heute;
     p.n++; p.last = heute || p.last;
     const kiste = s.fehler[fachId] || (s.fehler[fachId] = []);
-    if (ersterVersuch) {
-      p.ok++; p.reihe++; p.box = Math.min(5, p.box + 1);
-      if (p.reihe >= 2) { const i = kiste.indexOf(teilId); if (i >= 0) kiste.splice(i, 1); }
+    if (opt.tipp) { p.reihe = 0; p.box = Math.min(p.box, 2); }
+    else if (ersterVersuch) {
+      p.ok++;
+      if (!opt.nochmal) {
+        p.reihe++;
+        if (p.box < 2 || !heuteSchon) p.box = Math.min(5, p.box + 1);
+        if (p.reihe >= 2) { const i = kiste.indexOf(teilId); if (i >= 0) kiste.splice(i, 1); }
+      }
     } else {
-      p.reihe = 0; p.box = Math.max(0, p.box - 1);
+      p.reihe = 0; if (!opt.nochmal) p.box = Math.max(0, p.box - 1);
       if (kiste.indexOf(teilId) < 0) kiste.push(teilId);
     }
     p.sterne = Math.max(p.sterne, sterneFuer(p.box));
     return p;
+  }
+  // «War geraten»: richtig getippt, aber nicht gewusst. Der Lernteil kommt morgen wieder, Münzen und Sterne bleiben.
+  function geraten(s, fachId, teilId) {
+    const p = (s.fortschritt[fachId] || {})[teilId]; if (!p) return false;
+    p.box = Math.min(p.box, 1); p.reihe = 0;
+    return true;
   }
   // Bereitschaft je Thema in Prozent (0 bis 100): Box 4 und höher zählt voll
   function bereitschaft(s, fach, themaId) {
@@ -1082,7 +1127,7 @@
 
   // ---------- Etappen ----------
   // art: "kiste" (nur Fehlerkiste), "neu" (Neues aus den Themen), "wdh" (Fehlerkiste und Wackliges aus allen begonnenen Themen),
-  //      "mix" (alles gemischt), "fehler" (nur Fehlerkiste), "leicht" (Sicheres in leichter Form, für den Mut-Tag)
+  //      "festigen" (das Neue von heute noch einmal, etwas schwerer), "mix" (alles gemischt), "fehler" (nur Fehlerkiste), "leicht" (Sicheres in leichter Form, für den Mut-Tag)
   function buildEtappe(fach, s, opt) {
     let n = opt.n || 6;
     const r = R((opt.seed >>> 0) || 1);
@@ -1092,6 +1137,10 @@
     const stand = (t) => teilStand(s, fach.id, t.id);
     const kiste = (s.fehler[fach.id] || []).map((id) => alle.find((t) => t.id === id)).filter(Boolean);
     const gesehen = (t) => stand(t).n > 0;
+    const heute = opt.heute || heuteISO();
+    // Was wieder dran ist, das am längsten Überfällige zuerst (gemessen am eigenen Abstand)
+    const spaet = (t) => { const p = stand(t); return p.last ? (tageBis(p.last, heute) + 1) / (ABSTAND_TAGE[p.box] + 1) : 99; };
+    const dran = (arr) => r.shuffle(arr.filter((t) => faellig(stand(t), heute))).sort((a, b) => spaet(b) - spaet(a));
     const nachAlter = (arr) => r.shuffle(arr).sort((a, b) => (stand(a).last || "").localeCompare(stand(b).last || "") || stand(a).box - stand(b).box);
     const wahl = []; const nimm = (arr, k) => { for (const t of arr) { if (wahl.length >= n || k <= 0) break; if (!wahl.includes(t)) { wahl.push(t); k--; } } };
     const art = opt.art || "mix";
@@ -1104,10 +1153,17 @@
       nimm(nachAlter(inThema), n);
     } else if (art === "wdh") {
       nimm(r.shuffle(kiste), Math.ceil(n / 2));
+      nimm(dran(alle), n);
       nimm(nachAlter(alle.filter((t) => gesehen(t) && stand(t).box <= 2)), n);
       nimm(nachAlter(alle.filter(gesehen)), n);
+    } else if (art === "festigen") {
+      nimm(r.shuffle(kiste.filter((t) => themen.includes(t.thema))), Math.ceil(n / 3));
+      nimm(r.shuffle(inThema.filter((t) => stand(t).last === heute && stand(t).box <= 2)).sort((a, b) => stand(a).box - stand(b).box), n);
+      nimm(dran(inThema), n);
+      nimm(nachAlter(inThema.filter(gesehen)), n);
     } else {
       nimm(r.shuffle(kiste.filter((t) => themen.includes(t.thema))), Math.ceil(n / 3));
+      nimm(dran(inThema), Math.ceil(n / 2));
       nimm(nachAlter(inThema), n);
     }
     nimm(nachAlter(inThema), n); // auffüllen
@@ -1176,7 +1232,7 @@
   // Die drei Etappen eines Tages
   function etappenFuer(tag) {
     switch (tag.art) {
-      case "lernen": return [{ titel: "Aufwärmen", art: "wdh", themen: null }, { titel: "Neues entdecken", art: "neu", themen: tag.themen }, { titel: "Festigen", art: "mix", themen: tag.themen }];
+      case "lernen": return [{ titel: "Aufwärmen", art: "wdh", themen: null }, { titel: "Neues entdecken", art: "neu", themen: tag.themen }, { titel: "Festigen", art: "festigen", themen: tag.themen }];
       case "probe": return [{ titel: "Aufwärmen", art: "wdh", themen: null }, { titel: "Schwaches stärken", art: "fehler", themen: null }, { titel: "Alles gemischt", art: "mix", themen: null }];
       case "wiederholen": return [{ titel: "Fehlerkiste", art: "fehler", themen: null }, { titel: "Wackliges", art: "wdh", themen: null }, { titel: "Alles gemischt", art: "mix", themen: null }];
       case "camp": return tag.themen.map((id) => ({ titel: "Training", art: "neu", themen: [id] }));
@@ -1441,7 +1497,7 @@
     R, hash, mischeAnders, norm, klang, lev, kern, pruefeWort, pruefeEnglisch, parseZahl, planThemen, vokabelnFach, satzLuecke, istVerb,
     TYPEN, fachTeile, teilById, auftraege, auftragErledigt, modi, modusFuerStufe, makeTask, check, alleBegriffe, gruppenListe, kategorien,
     heuteISO, tageBis, plusTage, gueltigesDatum,
-    defaults, migrate, record, teilStand, bereitschaft, wackelt, sterneFuer,
+    defaults, migrate, record, geraten, faellig, faelligeTeile, ABSTAND_TAGE, verwechslung, teilStand, bereitschaft, wackelt, sterneFuer,
     buildEtappe, buildProbe, planListe, planTag, etappenFuer,
     levelStart, level, rang, RAENGE, THEMES, tokenNoetig, spielStart, spielEnde, FINN_LEVEL, finnGeschafft,
     SHOP, laden, shopDing, kaufe, RAEUME, raumVon, stelle, wechsleRaum, imRaum, FREUNDE, freund, bedingung, einladen, freundschaftsTag, anziehen, besteSerie, varianten, teileVon, ueberlappt, STUFEN, stufe, LOHN, erklaerungGeschafft,

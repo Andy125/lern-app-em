@@ -18,6 +18,11 @@ Oben rechts steht die Versionsnummer. So sieht man nach einem Update, ob die neu
 - **Plan bis zur Arbeit**: Mit dem Datum der Arbeit verteilt die App die Themen auf die Tage. Zwei Tage vorher eine Probe-Arbeit, am Tag davor nur Wiederholen, am Tag selbst eine kurze Mutmacher-Runde.
 - **Aufgabenarten**: Auswahl, Stimmt/Stimmt nicht, mehrere antippen, Reihenfolge, Zuordnen, Lückentext mit Wortkasten, Begriff schreiben, Zahl eingeben, Bild beschriften und Stelle im Bild antippen.
 - **Hilfe in Stufen**: auf Wunsch ein Tipp; nach dem ersten Fehler ein Tipp, Richtiges bleibt stehen; nach dem zweiten Fehler die Lösung mit Erklärung und Merkhilfe. Die Aufgabe kommt in derselben Etappe noch einmal.
+- **Verteiltes Wiederholen** (seit Version 23): Jeder Lernteil hat eine Box von 0 bis 5 und kommt nach 1, 2, 4, 9 und 21 Tagen wieder, je sicherer, desto später. An einem Tag geht es höchstens bis Box 2, danach nur an einem anderen Tag weiter. Das Aufwärmen nimmt zuerst, was am längsten überfällig ist, und ein Fach, in dem etwas fällig ist. «Festigen» übt das Neue von heute noch einmal in schwererer Form.
+- **Erst zeigen, dann fragen**: Neue Vokabeln, Begriffe, Bilder und Merkbilder stehen vor der ersten Frage unter «Neu für dich» (nur in Themen ohne eigene Erklärung).
+- **Verwechslungen erklären**: Nach einer falschen Wahl steht da, was das Gewählte bedeutet («Du hast «Asien» angetippt»). Kommt automatisch aus den Inhalten (`verwechslung` in `logic.js`).
+- **Ehrlich sein lohnt sich**: «Das war geraten» nach einer richtigen Auswahl zeigt die Erklärung, der Lernteil kommt am nächsten Tag wieder, Münzen bleiben. Ein Tipp zählt nicht als Fehler und landet nicht in der Fehlerkiste.
+- **Rückblick** nach der Runde: was besser wurde, was bald wiederkommt, und nach der Mission eine Warum-Frage zum Weitererklären.
 - **Fehlerkiste**: Falsches kommt wieder, bis es zweimal hintereinander richtig war.
 - **Rechtschreibung im Sachfach**: Geschriebene Begriffe müssen erkennbar sein («Bluete», «Amfibien» zählen), die richtige Schreibweise wird freundlich gezeigt. Ein anderer Fachbegriff gilt nie als richtig. Für Rechtschreib-Aufgaben gibt es einen strengen Modus.
 - **Warum?** Jedes Thema beginnt mit einer Frage aus dem Alltag des Kindes (zum Beispiel zum eigenen Hund) und erklärt, wozu man das wissen will. Nach Aufgaben erscheint ab und zu ein kurzer «Darum ist das wichtig»-Satz, und der Hund erzählt auf der Startseite einen «Fun Fact».
@@ -50,7 +55,7 @@ Kurze Etappen mit sichtbarem Fortschritt, ein klarer nächster Schritt auf der S
 
 Auf der Startseite unten «Für Eltern: gedrückt halten» etwa zwei Sekunden lang drücken, bis der Knopf ganz gefüllt ist. Wer nur kurz tippt, bekommt eine Rechenaufgabe für Erwachsene als zweiten Weg (zum Beispiel, falls der lange Druck auf einem Gerät nicht klappt).
 
-- **Fortschritt**: Bereitschaft je Thema, was noch wackelt, Übungszeit der letzten 7 Tage, Probe-Ergebnisse
+- **Fortschritt**: Bereitschaft je Thema (100 % erst nach mindestens drei verschiedenen Tagen), drei Fragen fürs Abendessen aus den Themen der letzten Woche, was noch wackelt, Übungszeit der letzten 7 Tage, Probe-Ergebnisse
 - **Plan**: Titel und Datum der nächsten Arbeit, Tagesplan bis dahin
 - **Einstellungen**: Aufgaben pro Etappe, Bewegungspause, Töne, ruhiger Modus, Vorlesen, Namen (auch der Name des Hundes zu Hause für die Warum-Texte), Guthaben (Münzen und Tokens von Hand eintragen)
 - **Sicherung**: Sicherungsdatei speichern und laden, Zurücksetzen
@@ -138,6 +143,7 @@ npm test                                # Logik, Inhalte, Version (schnell)
 node tools/test-logic.mjs               # jede Aufgabe aus jedem Startwert unabhängig nachgerechnet (Divisionen von Hand)
 node tools/test-spiele.mjs              # Spielregeln; ein Autopilot zeigt, dass jede Strecke in Sky Jump und Run schaffbar ist
 node tools/e2e.mjs [ordner]             # spielt die App wie ein Kind durch, optional mit Screenshots
+node tools/e2e-lernen.mjs [ordner]      # Neues zeigen, Verwechslungen, «War geraten», Tipp, Festigen, Rückblick
 node tools/e2e-camp.mjs [ordner]        # Klausur-Camp: Stationen, Zeichnen, Probe-Klassenarbeit, Schatztruhe
 node tools/e2e-speicher.mjs             # Spielstand: Neuladen, Kopie, IndexedDB, kaputter und alter Stand
 node tools/e2e-geraete.mjs [ordner]     # iPad hochkant, quer, Handy: Überlauf, Tippflächen, Schriftgröße
