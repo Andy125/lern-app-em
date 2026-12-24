@@ -6,11 +6,12 @@
   const L = root.LN, LOHN = L.LOHN;
   Object.assign(LOHN, { campStart: 30, campStartTokens: 2, gold: 20, silber: 12, bronze: 5, truhe: 100, truheTokens: 3 });
 
-  // Klausur-Bonus: In einem Fach mit Camp zählt in den zwei Wochen vor der Arbeit alles doppelt (Münzen und XP)
+  // Klausur-Bonus: In einem Fach mit Camp zählt in den drei Wochen vor der Arbeit alles doppelt (Münzen und XP)
+  const CAMP_TAGE = 21;
   function bonusFaktor(fach, datum, heute) {
     if (!fach || !fach.camp || !L.gueltigesDatum(datum)) return 1;
     const d = L.tageBis(heute, datum);
-    return d >= 0 && d <= 14 ? 2 : 1;
+    return d >= 0 && d <= CAMP_TAGE ? 2 : 1;
   }
 
   // Ab 60 % im Check ist die Station geschafft, ab 80 % gibt es Gold, Bronze ab 20 %.
@@ -101,5 +102,5 @@
     }
     return out;
   }
-  Object.assign(L, { bonusFaktor, CAMP_GESCHAFFT: GESCHAFFT, campStand, campStarten, campTraining, campCheck, campFertig, campTruhe, campSchritt, medaille, koennen, buildPruefung, pruefPunkte, campMigrate });
+  Object.assign(L, { bonusFaktor, CAMP_TAGE, CAMP_GESCHAFFT: GESCHAFFT, campStand, campStarten, campTraining, campCheck, campFertig, campTruhe, campSchritt, medaille, koennen, buildPruefung, pruefPunkte, campMigrate });
 })(typeof window !== "undefined" ? window : globalThis);

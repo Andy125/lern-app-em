@@ -2,7 +2,7 @@
 // Tier, Fehlerkiste, Frei üben, Lernkarten, Probe) und prüft die Eltern-Übersicht.
 // Aufruf: node tools/e2e.mjs [ordner-für-screenshots]
 import fs from "node:fs";
-import { oeffne, einrichten, aufgabe, ansicht, stand, loese, falsch, spieleEtappe, langDruecken, levelUpZu, pruefer, VERSION, etappeLos } from "./helfer.mjs";
+import { oeffne, einrichten, aufgabe, ansicht, stand, loese, falsch, spieleEtappe, langDruecken, levelUpZu, pruefer, VERSION, etappeLos, korrigiere } from "./helfer.mjs";
 
 const bilder = process.argv[2];
 if (bilder) fs.mkdirSync(bilder, { recursive: true });
@@ -374,7 +374,9 @@ ok((await page.locator(".auftrag.erledigt").count()) === 1, "Auftrag als geschaf
 ok((await page.locator(`[data-act=auftrag-fertig][data-arg="${aid}"]`).count()) === 0, "kein zweites Mal Münzen");
 
 // ---------- Probe ----------
+// Fächer ohne Klausur-Camp haben die einfache Probe (Camp: e2e-camp.mjs und e2e-zwei-arbeiten.mjs)
 await heim();
+await page.click("[data-act=fach][data-arg=englisch]");
 await page.click("[data-act=probe-start]");
 await page.click("[data-act=probe-los]");
 await foto("12-probe");
@@ -384,10 +386,11 @@ while ((await ansicht(page)) === "probe" && probeN < 40) { await loese(page, { p
 ok((await ansicht(page)) === "probe-ende", "Probe fertig");
 ok((await page.textContent("main")).includes("100 %"), "alles richtig: 100 %");
 s = await stand(page);
-ok(s.proben[FID].length === 1 && s.proben[FID][0].prozent === 100, "Probe gespeichert");
+ok(s.proben.englisch.length === 1 && s.proben.englisch[0].prozent === 100, "Probe gespeichert");
 ok((await page.locator(".belohnung .neu").count()) === 1, "Probe ab 80 %: ein Token");
 await foto("13-probe-ende");
 await heim();
+await page.click(`[data-act=fach][data-arg=${FID}]`);
 
 // ---------- Eltern ----------
 await page.click("#eltern-knopf");
@@ -450,8 +453,8 @@ await page.click("[data-act=karten]");
 ok((await page.textContent("main")).includes("Testhund") && !(await page.textContent("main")).includes("Fuchsi fällt"), "Warum-Texte nennen den Hund zu Hause");
 await keinPlatzhalter("Lernkarten mit Hundename");
 await heim();
-ok((await page.textContent(".countdown")).includes("14 Tage") && (await page.textContent(".countdown")).includes("Bio-Arbeit"), "Countdown zur Arbeit");
-ok((await page.textContent(".mission")).includes("Bio: Neues zu «Das Skelett»") && /Aufwärmen (Englisch|Mathe|Erdkunde|100er)/.test(await page.textContent(".mission")), "Mission zeigt Schwerpunkt Bio (Arbeit zuerst) und ein anderes Fach zum Aufwärmen");
+ok((await page.textContent(".camp-held")).includes("Klausur-Camp Bio") && (await page.textContent(".camp-held")).includes("14 Tage"), "Klausur-Camp zeigt die Tage bis zur Arbeit");
+ok((await page.textContent(".mission")).includes("Bio: Neues zu «Lebewesen und Säugetiere»") && /Aufwärmen (Englisch|Mathe|Erdkunde|100er)/.test(await page.textContent(".mission")), "Mission zeigt Schwerpunkt Bio (Arbeit zuerst) und ein anderes Fach zum Aufwärmen");
 
 // ---------- Englisch: Fach wählen, Vokabeln, strenge Rechtschreibung ----------
 ok((await page.locator(".fach-tab").count()) === 5, "fünf Fächer als Reiter (mit 100er-Liste)");
@@ -508,7 +511,7 @@ await page.click("[data-act=erkl-fertig]");
 await levelUpZu(page);
 ok((await page.locator(".thema-karte.geschafft").count()) === 1, "geschaffte Erklärung ist markiert");
 await heim();
-ok((await page.locator(".camp-held").count()) === 0, "das Klausur-Camp erscheint erst zwei Wochen vor der Arbeit");
+ok((await page.locator(".camp-held").count()) === 1 && !(await page.textContent(".camp-held")).includes("Mathe"), "ein Klausur-Camp erscheint erst drei Wochen vor der Arbeit (Bio ja, Mathe noch nicht)");
 await page.click("[data-act=karten]");
 for (const th of ["geraden", "koordinaten", "achsen", "punktsym", "vierecke", "kreise"]) { await page.click(`[data-act=karten-thema][data-arg=${th}]`); ok((await page.locator(".lernkarte .geo-fig svg").count()) >= 4, `Lernkarten ${th}: Beispiele mit Bild`); }
 await heim();
@@ -553,7 +556,7 @@ if (await page.locator("[data-act=heim]").count()) await heim();
 // Zusatzaufgabe Europa: Startseite zeigt sie, Runde schaffen, sofort ein Freispiel
 ok((await page.locator(".zusatz").count()) === 1 && (await page.textContent(".zusatz")).includes("Europa"), "Startseite zeigt die Zusatzaufgabe Europa");
 await page.click("[data-act=zusatz]");
-ok((await page.locator(".thema-karte.zusatz-thema").count()) === 6, "sechs Europa-Regionen als Zusatzaufgaben");
+ok((await page.locator(".thema-karte.zusatz-thema").count()) === 7 && (await page.locator(".thema-karte.zusatz-thema[data-arg^=eu-]").count()) === 6, "sechs Europa-Regionen und der Maßstab als Zusatzaufgaben");
 await page.click("[data-act=thema][data-arg=eu-mitte]");
 if (await page.locator("[data-act=erkl]").count()) {
   await page.click("[data-act=erkl]");
@@ -583,8 +586,9 @@ await page.click("[data-act=probe-start]");
 await page.click("[data-act=probe-los]");
 let ep = 0;
 while ((await ansicht(page)) === "probe" && ep < 40) { await loese(page, { probe: true }); ep++; }
+await korrigiere(page); await levelUpZu(page);
 ok((await ansicht(page)) === "probe-ende" && (await stand(page)).proben.erdkunde[0].prozent === 100, "Erdkunde-Probe mit 100 %");
-await heim();
+await page.click("[data-act=camp]"); await heim();
 await keinPlatzhalter("Erdkunde");
 await page.click("[data-act=fach][data-arg=bio]");
 
@@ -606,7 +610,7 @@ await page.click("[data-act=eltern-reiter][data-arg=sicherung]");
 await page.setInputFiles("#sicherung-datei", datei);
 await page.waitForFunction(() => window.__LN.stand().name === "Testkind", null, { timeout: 5000 });
 s = await stand(page);
-ok(s.muenzen === vorher.muenzen && s.tier.name === "Fuchsi" && s.proben[FID].length === 1, "Sicherung geladen, alles wieder da");
+ok(s.muenzen === vorher.muenzen && s.tier.name === "Fuchsi" && s.proben.englisch.length === 1, "Sicherung geladen, alles wieder da");
 ok((await ansicht(page)) === "start", "nach dem Laden: Startseite");
 await langDruecken(page, "#eltern-knopf", 450);
 await page.click("[data-act=eltern-reiter][data-arg=sicherung]");

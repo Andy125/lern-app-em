@@ -11,7 +11,7 @@ const box = async (f, id) => ((await stand(page)).fortschritt[f] || {})[id];
 await einrichten(page, "Testkind", "hund", "Flocke");
 
 // ---------- Neu für dich: je Fach ohne eigene Erklärung ----------
-for (const [fach, thema, sel] of [["englisch", "u1-checkin", ".vokabeln tbody tr"], ["merkliste", "ml-baum", ".merk-paar"], ["bio", "skelett", ".lernkarte"]]) {
+for (const [fach, thema, sel] of [["englisch", "u1-checkin", ".vokabeln tbody tr"], ["merkliste", "ml-baum", ".merk-paar"]]) {
   await page.click(`[data-act=fach][data-arg=${fach}]`);
   await page.click("[data-act=themen]"); await page.click(`[data-act=thema][data-arg=${thema}]`);
   await page.click("[data-act=etappe-los]");
