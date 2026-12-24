@@ -653,3 +653,15 @@ body.ruhig *, body.ruhig *::before, body.ruhig *::after { animation: none !impor
 
 .tipp-knopf { display: block; }
 .tipp-knopf + .tipp-knopf { margin-top: 4px; }
+
+/* Neu für dich: erst anschauen, dann abfragen */
+.neu-seite .untertitel { margin: 0 0 12px; }
+.neu-seite .btn.gross { margin-top: 16px; }
+.merk-paar { background: var(--flaeche); border-radius: 16px; padding: 12px 18px; margin-bottom: 10px; font-size: 24px; }
+.merk-paar b { display: inline-block; min-width: 64px; color: var(--akzent); font-family: "Sora", system-ui, sans-serif; }
+/* Rückblick nach der Mission */
+.rueckblick { width: 100%; max-width: 600px; text-align: left; margin: 14px auto; }
+.rueckblick > div { background: var(--flaeche); border-radius: 16px; padding: 10px 18px; margin-bottom: 10px; }
+.rueckblick h2 { font-size: 18px; margin: 4px 0; }
+.rueckblick ul { margin: 4px 0; padding-left: 22px; font-size: 17px; }
+.rueck .tipp-knopf { margin-top: 8px; }

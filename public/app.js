@@ -207,7 +207,7 @@
       case "probe": return "Heute: Probe-Arbeit und Schwaches stärken";
       case "wiederholen": return "Heute: in Ruhe wiederholen";
       case "mut": return "Heute ist die Arbeit. Eine kurze Mutmacher-Runde!";
-      case "frei": return "Die Arbeit ist vorbei. Üben macht trotzdem Spaß!";
+      case "frei": return "Die Arbeit ist vorbei. Ab und zu auffrischen, dann bleibt es im Kopf.";
     }
     return "";
   }
@@ -222,7 +222,9 @@
     const h = gleich[((L.tageBis("2026-01-01", heute()) % gleich.length) + gleich.length) % gleich.length];
     const etappen = L.etappenFuer(h.p).map((e) => Object.assign({}, e, { fach: h.f.id }));
     const knapp = h.d != null && h.d <= 2;
-    const andere = liste.filter((x) => x !== h);
+    // Zum Aufwärmen ein Fach, in dem heute etwas wieder dran ist, sonst irgendein anderes
+    const rest = liste.filter((x) => x !== h), dran = rest.filter((x) => L.faelligeTeile(S, x.f, heute()).length);
+    const andere = dran.length ? dran : rest;
     const n = andere.length ? andere[((L.tageBis("2026-01-01", heute()) % andere.length) + andere.length) % andere.length] : null;
     if (n && !knapp && etappen.length === 3) {
       const nt = n.p.art === "lernen" ? n.p.themen : null;
@@ -356,7 +358,7 @@
   // ================= Runden =================
   // Eine Runde besteht aus Etappen; jede Etappe hat einige Aufgaben. Mission = 3 Etappen mit Bewegungspause.
   function starteRunde(typ, etappen, titel) {
-    ui = { ansicht: "etappe-start", runde: { typ, titel, etappen, nr: 0, mission: typ === "mission" && !tag().mission } };
+    ui = { ansicht: "etappe-start", runde: { typ, titel, etappen, nr: 0, mission: typ === "mission" && !tag().mission, log: [] } };
     if (ui.runde.mission) ui.runde.nr = Math.min(tag().etappen, etappen.length - 1);
     render();
   }
@@ -364,11 +366,41 @@
     const R = ui.runde, e = R.etappen[R.nr], f = fachById(e.fach) || fach();
     R.fachId = f.id;
     const n = e.n || S.einst.etappe;
-    R.specs = L.buildEtappe(f, S, { n, seed: zufall(), art: e.art, themen: e.themen });
+    R.specs = L.buildEtappe(f, S, { n, seed: zufall(), art: e.art, themen: e.themen, heute: heute() });
     R.i = -1; R.richtig = 0; R.ersteRichtig = 0; R.serie = 0; R.nochmal = 0; R.muenzenStart = S.muenzen;
     R.anzahl = R.specs.length; R.xpStart = S.punkte; R.levelStart = L.level(S.punkte); R.tokensStart = S.tokens;
     if (!R.specs.length) { toast("Hier gibt es gerade nichts zu üben."); gehe("start"); return false; }
     return true;
+  }
+  // Ganz neue Sachen zuerst zeigen, dann fragen: Vokabeln, Begriffe, Bilder und Merkbilder, die gleich zum ersten Mal
+  // drankommen. Themen mit eigener Erklärung («So geht's») brauchen das nicht.
+  function neueKarten(R) {
+    const f = rf(), out = [], schon = new Set();
+    const dazu = (key, x) => { if (!schon.has(key)) { schon.add(key); out.push(x); } };
+    for (const s of R.specs) {
+      const t = L.teilById(f, s.teil), k = t && t.karte, th = t && f.themen.find((x) => x.id === t.thema);
+      if (!k || (th.erklaerung && th.erklaerung.length) || L.teilStand(S, f.id, t.id).n > 0) continue;
+      if (k.typ === "vokabel" || k.typ === "begriff" || k.typ === "bild") dazu(k.id, { art: k.typ, k });
+      else { const m = merkPaar(f, k); if (m) dazu(m.zahl, Object.assign({ art: "paar" }, m)); }
+    }
+    return out;
+  }
+  // 100er-Liste: Zahl und Bild aus einer Karte lesen, egal in welche Richtung sie fragt
+  function merkPaar(f, k) {
+    if (f.id !== "merkliste") return null;
+    const z = k.typ === "frage" && k.frage.match(/zur (\d+)\?/), b = k.typ === "zahl" && k.frage.match(/«([^»]+)»/);
+    return z ? { zahl: Number(z[1]), bild: k.antwort } : b ? { zahl: k.antwort, bild: b[1] } : null;
+  }
+  function neuSeite() {
+    const R = ui.runde, f = rf(), neu = R.neu || [];
+    const vok = neu.filter((x) => x.art === "vokabel"), paare = neu.filter((x) => x.art === "paar").sort((a, b) => a.zahl - b.zahl), rest = neu.filter((x) => x.art !== "vokabel" && x.art !== "paar");
+    const rat = vok.length ? "Sag jedes Wort einmal laut und schau genau hin, wie man es schreibt." : paare.length ? "Stell dir zu jeder Zahl ihr Bild vor, möglichst verrückt. Je verrückter, desto besser bleibt es hängen." : "Schau es dir in Ruhe an.";
+    return `${kopf("Neu für dich", true)}<main class="liste neu-seite">
+      <p class="untertitel">${esc(rat)} Danach probierst du, was schon hängen geblieben ist.</p>
+      ${vok.length ? vokTabelle(vok.map((x) => x.k)) : ""}
+      ${paare.length ? `<div class="merk-paare">${paare.map((x) => `<div class="merk-paar"><b>${x.zahl}</b><span>${esc(x.bild)}</span></div>`).join("")}</div>` : ""}
+      ${rest.map((x) => lernkarte(f, x.k)).join("")}
+      <button class="btn haupt gross" data-act="neu-los">Los, frag mich!</button></main>`;
   }
   function naechsteAufgabe() {
     const R = ui.runde; R.i++;
@@ -376,7 +408,7 @@
     const s = R.specs[R.i];
     R.task = L.makeTask(rf(), s.teil, s.modus, s.seed);
     if (!R.task) return naechsteAufgabe();
-    R.versuche = 0; R.status = "offen"; R.antwort = startAntwort(R.task); R.wahl = null; R.falsch = []; R.tippOffen = false; R.hinweis = ""; R.bossBonus = false; R.fest = []; R.aufgedeckt = false; R.haken = [];
+    R.versuche = 0; R.status = "offen"; R.antwort = startAntwort(R.task); R.wahl = null; R.falsch = []; R.tippOffen = false; R.hinweis = ""; R.bossBonus = false; R.geraten = false; R.verwechslung = ""; R.fest = []; R.aufgedeckt = false; R.haken = [];
     R.div = R.task.art === "division" ? { pos: 0, eingabe: "", fehlerHier: 0, hinweis: "", geholfen: false, combo: 0 } : null;
     ui.ansicht = "runde"; letzteAktion = Date.now();
     render();
@@ -394,6 +426,13 @@
       default: return "";
     }
   }
+  // Lernstand eintragen und für den Rückblick am Ende merken, was besser wurde und was noch wackelt
+  function merke(ok, opt) {
+    const R = ui.runde, f = rf(), t = R.task, vorher = L.teilStand(S, f.id, t.teil).box;
+    const nochmal = !!(R.specs[R.i] && R.specs[R.i].nochmal);
+    const p = L.record(S, f.id, t.teil, ok, heute(), Object.assign({ nochmal }, opt));
+    if (!nochmal) (R.log = R.log || []).push({ fach: f.id, teil: t.teil, ok: ok && !(opt && opt.tipp), besser: p.box > vorher });
+  }
   const maxVersuche = (t) => (t.art === "wahr" || (t.art === "wahl" && t.optionen.length <= 2) ? 1 : 2);
 
   function pruefe(antwort) {
@@ -406,7 +445,8 @@
     if (r.ok) return belohneRichtig(R.versuche === 0 && !R.tippOffen, r);
     R.versuche++; R.serie = 0;
     R.hinweis = r.hinweis || (r.grossKlein ? "Achte auf Groß- und Kleinschreibung: Englische Nomen schreibt man klein." : r.fast ? "Ganz knapp! Ein kleiner Schreibfehler, schau genau auf jeden Buchstaben." : "");
-    if (R.versuche === 1) L.record(S, f.id, t.teil, false, heute());
+    R.verwechslung = r.verwechselt ? `«${r.verwechselt}» ist etwas anderes. Verwechsle die beiden nicht.` : L.verwechslung(f, t, antwort);
+    if (R.versuche === 1) merke(false);
     // Teilweise Richtiges bleibt stehen, Falsches wird zurückgelegt
     if (t.art === "wahl" || t.art === "tippen" || t.art === "detektiv") R.falsch.push(antwort);
     if (t.art === "reihe") R.antwort = R.antwort.map((x, i) => (r.richtig[i] ? x : null));
@@ -421,7 +461,7 @@
   // Richtig gelöst: Münzen nur auf Anhieb, Combo alle fünf in Folge, bei Boss-Aufgaben ohne Fehler ein Extra
   function belohneRichtig(erster, r) {
     const R = ui.runde, t = R.task, f = rf(), T = tag();
-    if (R.versuche === 0) L.record(S, f.id, t.teil, erster, heute());
+    if (R.versuche === 0) merke(true, { tipp: !erster });
     R.status = "richtig"; R.richtig++;
     R.serie = erster ? R.serie + 1 : 0;
     // Auf Anhieb zählt nur bei den Aufgaben der Etappe, nicht bei den wiederholten
@@ -433,7 +473,7 @@
     m *= fk;
     S.muenzen += m; S.punkte += (erster ? L.LOHN.punkteRichtig : L.LOHN.punkteSpaeter) * fk;
     T.aufgaben++; T.richtig++;
-    R.lob = R.versuche === 0 ? pick(LOB) : pick(LOB_SPAETER);
+    R.lob = R.versuche > 0 ? pick(LOB_SPAETER) : erster ? pick(LOB) : "Richtig, und gut, dass du dir einen Tipp geholt hast.";
     R.exakt = !r || r.exakt !== false;
     R.perfekt = erster && t.art === "division";
     ton(R.serie);
@@ -452,7 +492,7 @@
   function selbstFertig(wert) {
     const R = ui.runde, t = R.task, f = rf(); if (R.status !== "offen" || !R.aufgedeckt) return;
     if (wert === "ja") return belohneRichtig(!R.tippOffen, null);
-    zeitBuchen(); L.record(S, f.id, t.teil, false, heute()); R.serie = 0; R.versuche = 1;
+    zeitBuchen(); merke(false); R.serie = 0; R.versuche = 1;
     if (wert === "fast") { belohneRichtig(false, null); R.lob = "Ehrlich geprüft. Beim nächsten Mal passt es ganz."; render(); return; }
     const m = L.LOHN.spaeter * faktor(f);
     S.muenzen += m; tag().aufgaben++; R.status = "loesung"; R.text = "Gut, dass du ehrlich bist.";
@@ -473,7 +513,7 @@
       if (t.ablauf[D.pos].typ === "fertig") return divFertig();
       render(); return;
     }
-    if (R.versuche === 0) L.record(S, f.id, t.teil, false, heute());
+    if (R.versuche === 0) merke(false);
     R.versuche++; R.serie = 0; D.combo = 0; D.fehlerHier++; D.eingabe = "";
     if (D.fehlerHier >= 2) {
       const richtig = m.typ === "start" ? t.div.ziffern.slice(0, t.div.anfang).join("") : m.wert;
@@ -842,15 +882,19 @@
     const warum = t.warum && (R.versuche > 0 || st.n <= 2) ? `<p class="warum">🐶 ${esc(t.warum)}</p>` : "";
     const hoeren = t.englisch ? `<p><button class="btn" data-act="sag-en" data-arg="${esc(t.englisch)}">🔊 So spricht man «${esc(t.englisch)}»</button></p>` : "";
     let unten = "";
+    const verw = R.verwechslung ? `<p class="verwechslung">🔀 ${esc(R.verwechslung)}</p>` : "";
+    // Aufgaben zum Antippen kann man auch erraten. Wer das ehrlich sagt, bekommt die Erklärung und morgen eine neue Chance.
+    const ratbar = R.status === "richtig" && R.versuche === 0 && !R.tippOffen && (t.art === "wahl" || t.art === "wahr") && !(R.specs[R.i] || {}).nochmal;
+    const geraten = !ratbar ? "" : R.geraten ? `<p class="leise">Gut, dass du ehrlich bist. Wir fragen bald noch mal nach.</p>${t.merk ? `<p class="merk">🧠 Merkhilfe: ${esc(t.merk)}</p>` : ""}` : `<button class="tipp-knopf" data-act="geraten">🎲 Das war geraten</button>`;
     if (R.status === "tipp") {
-      unten = `<div class="rueck tipp" role="status"><b>${esc(R.text)}</b>${R.hinweis ? `<p>${esc(R.hinweis)}</p>` : ""}<p>💡 ${esc(t.tipp)}</p>${t.art === "mehr" && R.fehlt ? `<p>Es fehlt noch etwas.</p>` : ""}</div>`;
+      unten = `<div class="rueck tipp" role="status"><b>${esc(R.text)}</b>${R.hinweis ? `<p>${esc(R.hinweis)}</p>` : ""}${verw}<p>💡 ${esc(t.tipp)}</p>${t.art === "mehr" && R.fehlt ? `<p>Es fehlt noch etwas.</p>` : ""}</div>`;
     } else if (R.status === "richtig") {
       const mathe = t.art === "division" || t.art === "ergebnis" || t.neueZahlen;
       const stempel = R.perfekt ? `<span class="stempel">Perfekt</span>` : "";
       const boss = R.bossBonus ? `<p class="boss-bonus">Boss besiegt! +${L.LOHN.bossMuenzen * faktor(rf())} Extra-Münzen und ${L.LOHN.punkteBoss * faktor(rf())} XP</p>` : "";
-      unten = `<div class="rueck gut" role="status">${stempel}<b>${esc(R.lob)}</b>${(R.versuche > 0 || mathe) && t.erklaerung ? `<p>${esc(t.erklaerung)}</p>` : ""}${boss}${hoeren}${warum}<button class="btn haupt" data-act="weiter" autofocus>Weiter</button></div>`;
+      unten = `<div class="rueck gut" role="status">${stempel}<b>${esc(R.lob)}</b>${(R.versuche > 0 || mathe || R.geraten) && t.erklaerung ? `<p>${esc(t.erklaerung)}</p>` : ""}${boss}${hoeren}${warum}<button class="btn haupt" data-act="weiter" autofocus>Weiter</button>${geraten}</div>`;
     } else if (R.status === "loesung") {
-      unten = `<div class="rueck loesung" role="status"><b>${esc(R.text)}</b>${loesungKasten(t) ? `<p>${loesungKasten(t)}${t.art === "schreiben" && R.antwort ? vergleich(R.antwort, t.loesung) : ""}</p>` : ""}${hoeren}${t.erklaerung ? `<p>${esc(t.erklaerung)}</p>` : ""}${t.art === "ergebnis" ? `<div class="loesungs-rechnung">${rechnungHtml(divLayout(t))}</div>` : ""}${t.merk ? `<p class="merk">🧠 Merkhilfe: ${esc(t.merk)}</p>` : ""}${warum}<p class="leise klein">${t.art === "selbst" ? "So eine Aufgabe kommt bald wieder." : t.neueZahlen ? "Gleich kommt so eine Aufgabe noch einmal, mit neuen Zahlen." : "Diese Aufgabe kommt gleich noch einmal."}</p><button class="btn haupt" data-act="weiter">Verstanden, weiter</button></div>`;
+      unten = `<div class="rueck loesung" role="status"><b>${esc(R.text)}</b>${loesungKasten(t) ? `<p>${loesungKasten(t)}${t.art === "schreiben" && R.antwort ? vergleich(R.antwort, t.loesung) : ""}</p>` : ""}${verw}${hoeren}${t.erklaerung && t.erklaerung !== "Richtig ist: " + t.loesung + (t.einheit ? " " + t.einheit : "") ? `<p>${esc(t.erklaerung)}</p>` : ""}${t.art === "ergebnis" ? `<div class="loesungs-rechnung">${rechnungHtml(divLayout(t))}</div>` : ""}${t.merk ? `<p class="merk">🧠 Merkhilfe: ${esc(t.merk)}</p>` : ""}${warum}<p class="leise klein">${t.art === "selbst" ? "So eine Aufgabe kommt bald wieder." : t.neueZahlen ? "Gleich kommt so eine Aufgabe noch einmal, mit neuen Zahlen." : "Diese Aufgabe kommt gleich noch einmal."}</p><button class="btn haupt" data-act="weiter">Verstanden, weiter</button></div>`;
     } else if (R.status === "offen" && t.tipp && t.art !== "wahr" && !(t.art === "division" && t.stufe === 0)) {
       unten = `<button class="tipp-knopf" data-act="tipp-zeigen">${R.tippOffen ? "💡 " + esc(t.tipp) : "💡 Ich brauche einen Tipp"}</button>`;
     }
@@ -858,12 +902,18 @@
     return `${rundeKopf()}<main class="aufgabe art-${t.art}">${aufgabeHtml(t, R, false)}${unten}</main>`;
   }
 
+  // Wozu diese Etappe gut ist (sie will wissen, warum)
+  const ETAPPE_SINN = {
+    wdh: "Auffrischen, kurz bevor du es vergisst. Genau dann merkt es sich dein Gehirn am besten.",
+    festigen: "Das Neue von eben noch einmal, jetzt etwas kniffliger. So bleibt es hängen.",
+  };
   function etappeStart() {
     const R = ui.runde, e = R.etappen[R.nr];
     const titel = R.etappen.length > 1 ? `Etappe ${R.nr + 1} von ${R.etappen.length}` : (R.titel || "Runde");
     return `${kopf("", true)}<main class="mitte">
       ${(() => { const ef = fachById(e.fach) || fach(); return `<h1>${esc(titel)}</h1><p class="untertitel">${FAECHER.length > 1 ? esc(ef.icon + " " + (ef.kurz || ef.name)) + ": " : ""}${esc(e.titel)}${e.themen ? ": " + esc(e.themen.map((id) => themaName(ef, id)).join(", ")) : ""}</p>
       ${e.themen && e.themen.length === 1 && e.art === "neu" ? warumBox(ef.themen.find((t) => t.id === e.themen[0])) : (() => { const fk = fakt(ef, e.themen, R.nr + L.tageBis("2026-01-01", heute())); return fk ? `<p class="fakt"><b>Fun Fact:</b> ${esc(fk)}</p>` : ""; })()}`; })()}
+      ${ETAPPE_SINN[e.art] ? `<p class="untertitel">${ETAPPE_SINN[e.art]}</p>` : ""}
       <p class="leise">${e.n || S.einst.etappe} Aufgaben. ${e.art !== "kiste" ? `Mit ${L.tokenNoetig(e.n || S.einst.etappe)} auf Anhieb richtig gibt es einen Token.` : ""}</p>
       ${faktor(fachById(e.fach) || fach()) > 1 ? `<p class="bonus-band">✨ Klausur-Bonus: doppelte Münzen und doppelte XP</p>` : ""}
       ${(() => {
@@ -917,10 +967,43 @@
       ${mission ? `<p class="leise">Heute ${T.richtig} Aufgaben richtig. Die Mission bringt einen Token extra.</p>` : ""}
       ${b && b.freund ? (() => { const f = L.freund(b.freund.id); return `<div class="freund-herz"><span class="freund-mini">${TIER.freundSvg(f, { mood: "jubel" })}</span><div><b>${b.freund.herzen === 5 ? `Ihr seid beste Freunde! ${esc(f.name)} bringt dir ${b.freund.geschenk} Münzen mit.` : `${esc(f.name)} freut sich: Freundschaft wächst!`}</b>${herzen(b.freund.herzen)}</div></div>`; })() : ""}
       ${b && b.freispiel ? `<p class="freispiel-text">Zusatzaufgabe geschafft! Du darfst sofort spielen.</p><button class="btn haupt gross" data-act="spielhalle">🎮 Jetzt spielen</button>` : b && istZusatz(R) ? `<p class="regel">Für ein Freispiel brauchst du mindestens die Hälfte auf Anhieb richtig. Probier's gleich noch mal!</p>` : ""}
+      ${rueckblick(R)}
+      ${mission ? erklaerFrage(R) : ""}
       ${campWeiter(R, mission)}
       ${S.tokens && !(b && b.freispiel) ? `<button class="btn${campWeiter(R, mission) ? "" : " haupt gross"}" data-act="spielhalle">Zur Spielhalle</button>` : ""}
       <button class="btn${S.tokens || (b && b.freispiel) ? "" : " haupt gross"}" data-act="tier">Zu ${esc(tierName())}</button>
       <button class="btn leise-btn" data-act="heim">Zur Startseite</button></main>`;
+  }
+
+  // Rückblick: Was heute besser wurde, was wiederkommt, und eine Frage zum Weitererklären
+  function teilText(f, id) {
+    const t = L.teilById(f, id); if (!t) return "";
+    const k = t.karte, m = merkPaar(f, k), kurz = (x) => (x.length > 70 ? x.slice(0, 69).replace(/\s+\S*$/, "") + " …" : x);
+    if (m) return `${m.zahl} = ${m.bild}`;
+    if (k.typ === "vokabel") return kurz(`${k.en} = ${k.de}`);
+    if (k.typ === "frage" || k.typ === "zahl") return kurz(`${k.frage} ${k.antwort}${k.einheit ? " " + k.einheit : ""}`);
+    if (k.typ === "wahr") return kurz(k.wahr ? k.satz : k.korrektur || k.satz);
+    return kurz(t.name);
+  }
+  function rueckblick(R) {
+    const log = R.log || []; if (!log.length) return "";
+    const wackel = new Set(log.filter((x) => !x.ok).map((x) => x.fach + "|" + x.teil)), schon = new Set();
+    const liste = (wahl) => log.filter(wahl).map((x) => teilText(fachById(x.fach), x.teil)).filter((x) => x && !schon.has(x) && schon.add(x));
+    const gut = liste((x) => x.besser && x.ok && !wackel.has(x.fach + "|" + x.teil)), offen = liste((x) => wackel.has(x.fach + "|" + x.teil));
+    // Drei Beispiele, über die ganze Mission verteilt (nicht nur aus dem Aufwärmen)
+    const auswahl = (l) => (l.length <= 3 ? l : [l[0], l[Math.floor(l.length / 2)], l[l.length - 1]]);
+    const ul = (l) => `<ul>${auswahl(l).map((x) => `<li>${esc(x)}</li>`).join("")}${l.length > 3 ? `<li class="leise">und ${l.length - 3} mehr</li>` : ""}</ul>`;
+    if (!gut.length && !offen.length) return "";
+    return `<section class="rueckblick">${gut.length ? `<div><h2>💪 Das kannst du jetzt besser</h2>${ul(gut)}</div>` : ""}${offen.length ? `<div><h2>🔁 Das kommt bald wieder</h2>${ul(offen)}</div>` : ""}</section>`;
+  }
+  // Wer etwas erklärt, merkt es sich besser: eine Warum-Frage aus einem Thema dieser Mission
+  function erklaerFrage(R) {
+    const log = R.log || [];
+    for (let i = log.length - 1; i >= 0; i--) {
+      const f = fachById(log[i].fach), t = f && L.teilById(f, log[i].teil), th = t && f.themen.find((x) => x.id === t.thema);
+      if (th && th.warum) return `<p class="fakt"><b>Erklär es heute jemandem:</b> ${esc(th.warum.frage)}</p>`;
+    }
+    return "";
   }
 
   // Nach einem Training im Camp: gleich weiter zum Prüfungs-Check, sonst zurück zur Übersicht
@@ -950,41 +1033,43 @@
       }).join("")}
       <button class="btn haupt" data-act="thema" data-arg="">Alles gemischt</button></main>`;
   }
+  const vokTabelle = (vok) => `<div class="lernkarte"><table class="vokabeln"><thead><tr><th>Englisch</th><th>Deutsch</th></tr></thead><tbody>${vok.map((k) => `<tr><td lang="en"><b>${esc(k.en)}</b>${(k.auchEn || []).length ? ` <span class="leise">(${esc(k.auchEn.join(", "))})</span>` : ""}</td><td>${esc(k.de)}</td><td><button class="vorlesen klein" data-act="sag-en" data-arg="${esc(k.en)}" aria-label="${esc(k.en)} anhören">🔊</button></td></tr>`).join("")}</tbody></table></div>`;
+  // Eine Karte zum Nachlesen (Lernkarten und «Neu für dich»)
+  function lernkarte(f, k) {
+    switch (k.typ) {
+      case "begriff": return `<div class="lernkarte"><b>${esc(k.begriff)}</b><p>${esc(k.bedeutung)}</p>${k.merk ? `<p class="merk">🧠 ${esc(k.merk)}</p>` : ""}<button class="vorlesen klein" data-act="sag" data-arg="${esc(k.begriff + ". " + k.bedeutung)}">🔊</button></div>`;
+      case "frage": return `<div class="lernkarte"><p>${esc(k.frage)}</p><b>${esc(k.antwort)}</b>${k.merk ? `<p class="merk">🧠 ${esc(k.merk)}</p>` : ""}</div>`;
+      case "zahl": return `<div class="lernkarte"><p>${esc(k.frage)}</p><b>${esc(k.antwort)}${k.einheit ? " " + esc(k.einheit) : ""}</b></div>`;
+      case "wahr": return k.wahr ? `<div class="lernkarte"><p>✔ ${esc(k.satz)}</p></div>` : `<div class="lernkarte"><p>✔ ${esc(k.korrektur)}</p></div>`;
+      case "paare": {
+        const gr = {}; k.paare.forEach(([a, b]) => (gr[b] = gr[b] || []).push(a));
+        return `<div class="lernkarte"><b>${esc(k.titel || "")}</b><ul>${Object.keys(gr).map((g) => `<li><b>${esc(g)}:</b> ${esc(gr[g].join(", "))}</li>`).join("")}</ul>${k.merk ? `<p class="merk">🧠 ${esc(k.merk)}</p>` : ""}</div>`;
+      }
+      case "gruppen": return `<div class="lernkarte"><ul>${Object.keys(k.gruppen).map((g) => `<li><b>${esc(g)}:</b> ${esc(k.gruppen[g].join(", "))}</li>`).join("")}</ul></div>`;
+      case "reihe": return `<div class="lernkarte"><b>${esc(k.titel || "")}</b><ol>${k.schritte.map((s) => `<li>${esc(s)}</li>`).join("")}</ol></div>`;
+      case "luecke": return `<div class="lernkarte"><p>${esc(k.text).replace(/\{([^}]+)\}/g, "<b>$1</b>")}</p></div>`;
+      case "teilen": { const t = L.makeTask(f, k.id, "teilen-ergebnis", 7); return `<div class="lernkarte"><b>${esc(k.titel)}</b><p class="leise">Beispiel</p><div class="karten-rechnung">${rechnungHtml(divLayout(t))}</div><p>${esc(t.erklaerung)}</p></div>`; }
+      case "detektiv": { const t = L.makeTask(f, k.id, "detektiv", 7); const zs = {}; t.zeilen.forEach((id) => { zs[id] = id === t.loesung ? "richtig" : ""; }); return `<div class="lernkarte"><b>${esc(k.titel)}</b><p class="leise">Beispiel-Fall: Der Fehler ist grün markiert.</p><div class="karten-rechnung">${rechnungHtml(t.layout, { zeilen: zs, zeilenAktiv: false })}</div><p>${esc(t.erklaerung)}</p></div>`; }
+      case "linie": case "lage": case "welche": case "abstand": { const t = L.makeTask(f, k.id, L.modi(k)[0], 7); return `<div class="lernkarte"><b>${esc(k.titel)}</b><p class="leise">Beispiel: ${esc(t.frage)}</p><figure class="fig geo-fig">${t.bild}</figure><p>${esc(t.erklaerung)}</p></div>`; }
+      case "papier": { const t = L.makeTask(f, k.id, "papier", 7); return `<div class="lernkarte"><b>${esc(k.titel)}</b><p class="leise">Beispiel</p><ol>${t.papier.schritte.map((x) => `<li>${esc(x)}</li>`).join("")}</ol><figure class="fig geo-fig">${t.loesungBild}</figure><p>${esc(t.erklaerung)}</p></div>`; }
+      case "ueberschlag": case "umkehr": case "kopf": case "sach": case "passt": { const t = L.makeTask(f, k.id, L.modi(k)[0], 7); return `<div class="lernkarte"><b>${esc(k.titel)}</b><p class="leise">Beispiel</p><p>${esc((k.typ === "sach" ? [t.text, t.frage] : [t.frage, t.text]).filter(Boolean).join(" "))}</p><p>${esc(t.erklaerung)}</p></div>`; }
+      case "bild": return `<div class="lernkarte bildkarte"><b>${esc(k.titel || "")}</b><figure class="fig"><svg viewBox="${esc(k.viewBox)}">${k.svg}${k.marken.map((m) => `<g class="marke markiert"><circle cx="${m.x}" cy="${m.y}" r="13"/><text x="${m.x}" y="${m.y + 5}" text-anchor="middle">${m.nr}</text></g>`).join("")}</svg></figure><ol class="legende">${k.marken.slice().sort((a, b) => a.nr - b.nr).map((m) => `<li value="${m.nr}">${esc(m.begriff)}</li>`).join("")}</ol>${k.merk ? `<p class="merk">🧠 ${esc(k.merk)}</p>` : ""}</div>`;
+    }
+    if (L.FIG && L.FIG.MODI[k.typ]) {
+      const t = L.makeTask(f, k.id, L.modi(k)[0], 7), bild = t.loesungBild || (t.art === "gitter" ? L.FIG.gitterSvg(t, null, { loesung: true }) : t.bild);
+      return `<div class="lernkarte"><b>${esc(k.titel)}</b><p class="leise">Beispiel: ${esc([t.frage, t.text].filter(Boolean).join(" "))}</p>${bild ? `<figure class="fig geo-fig">${bild}</figure>` : ""}<p>${esc(t.erklaerung)}</p></div>`;
+    }
+    return "";
+  }
   function karten() {
     const f = fach();
     const th = f.themen.find((x) => x.id === ui.thema) || f.themen[0];
     const vok = th.karten.filter((k) => k.typ === "vokabel");
-    const vokListe = vok.length ? `<div class="lernkarte"><table class="vokabeln"><thead><tr><th>Englisch</th><th>Deutsch</th></tr></thead><tbody>${vok.map((k) => `<tr><td lang="en"><b>${esc(k.en)}</b>${(k.auchEn || []).length ? ` <span class="leise">(${esc(k.auchEn.join(", "))})</span>` : ""}</td><td>${esc(k.de)}</td><td><button class="vorlesen klein" data-act="sag-en" data-arg="${esc(k.en)}" aria-label="${esc(k.en)} anhören">🔊</button></td></tr>`).join("")}</tbody></table></div>` : "";
+    const vokListe = vok.length ? vokTabelle(vok) : "";
     const inhalt = vokListe + th.karten.filter((k) => k.typ !== "auftrag" && k.typ !== "vokabel").map((k) => {
       const w = k.warum ? `<p class="warum">🐶 ${esc(k.warum)}</p>` : "";
-      return lernkarte(k).replace(/<\/div>$/, w + "</div>");
+      return lernkarte(f, k).replace(/<\/div>$/, w + "</div>");
     }).join("");
-    function lernkarte(k) {
-      switch (k.typ) {
-        case "begriff": return `<div class="lernkarte"><b>${esc(k.begriff)}</b><p>${esc(k.bedeutung)}</p>${k.merk ? `<p class="merk">🧠 ${esc(k.merk)}</p>` : ""}<button class="vorlesen klein" data-act="sag" data-arg="${esc(k.begriff + ". " + k.bedeutung)}">🔊</button></div>`;
-        case "frage": return `<div class="lernkarte"><p>${esc(k.frage)}</p><b>${esc(k.antwort)}</b>${k.merk ? `<p class="merk">🧠 ${esc(k.merk)}</p>` : ""}</div>`;
-        case "zahl": return `<div class="lernkarte"><p>${esc(k.frage)}</p><b>${esc(k.antwort)}${k.einheit ? " " + esc(k.einheit) : ""}</b></div>`;
-        case "wahr": return k.wahr ? `<div class="lernkarte"><p>✔ ${esc(k.satz)}</p></div>` : `<div class="lernkarte"><p>✔ ${esc(k.korrektur)}</p></div>`;
-        case "paare": {
-          const gr = {}; k.paare.forEach(([a, b]) => (gr[b] = gr[b] || []).push(a));
-          return `<div class="lernkarte"><b>${esc(k.titel || "")}</b><ul>${Object.keys(gr).map((g) => `<li><b>${esc(g)}:</b> ${esc(gr[g].join(", "))}</li>`).join("")}</ul>${k.merk ? `<p class="merk">🧠 ${esc(k.merk)}</p>` : ""}</div>`;
-        }
-        case "gruppen": return `<div class="lernkarte"><ul>${Object.keys(k.gruppen).map((g) => `<li><b>${esc(g)}:</b> ${esc(k.gruppen[g].join(", "))}</li>`).join("")}</ul></div>`;
-        case "reihe": return `<div class="lernkarte"><b>${esc(k.titel || "")}</b><ol>${k.schritte.map((s) => `<li>${esc(s)}</li>`).join("")}</ol></div>`;
-        case "luecke": return `<div class="lernkarte"><p>${esc(k.text).replace(/\{([^}]+)\}/g, "<b>$1</b>")}</p></div>`;
-        case "teilen": { const t = L.makeTask(f, k.id, "teilen-ergebnis", 7); return `<div class="lernkarte"><b>${esc(k.titel)}</b><p class="leise">Beispiel</p><div class="karten-rechnung">${rechnungHtml(divLayout(t))}</div><p>${esc(t.erklaerung)}</p></div>`; }
-        case "detektiv": { const t = L.makeTask(f, k.id, "detektiv", 7); const zs = {}; t.zeilen.forEach((id) => { zs[id] = id === t.loesung ? "richtig" : ""; }); return `<div class="lernkarte"><b>${esc(k.titel)}</b><p class="leise">Beispiel-Fall: Der Fehler ist grün markiert.</p><div class="karten-rechnung">${rechnungHtml(t.layout, { zeilen: zs, zeilenAktiv: false })}</div><p>${esc(t.erklaerung)}</p></div>`; }
-        case "linie": case "lage": case "welche": case "abstand": { const t = L.makeTask(f, k.id, L.modi(k)[0], 7); return `<div class="lernkarte"><b>${esc(k.titel)}</b><p class="leise">Beispiel: ${esc(t.frage)}</p><figure class="fig geo-fig">${t.bild}</figure><p>${esc(t.erklaerung)}</p></div>`; }
-        case "papier": { const t = L.makeTask(f, k.id, "papier", 7); return `<div class="lernkarte"><b>${esc(k.titel)}</b><p class="leise">Beispiel</p><ol>${t.papier.schritte.map((x) => `<li>${esc(x)}</li>`).join("")}</ol><figure class="fig geo-fig">${t.loesungBild}</figure><p>${esc(t.erklaerung)}</p></div>`; }
-        case "ueberschlag": case "umkehr": case "kopf": case "sach": case "passt": { const t = L.makeTask(f, k.id, L.modi(k)[0], 7); return `<div class="lernkarte"><b>${esc(k.titel)}</b><p class="leise">Beispiel</p><p>${esc((k.typ === "sach" ? [t.text, t.frage] : [t.frage, t.text]).filter(Boolean).join(" "))}</p><p>${esc(t.erklaerung)}</p></div>`; }
-        case "bild": return `<div class="lernkarte bildkarte"><b>${esc(k.titel || "")}</b><figure class="fig"><svg viewBox="${esc(k.viewBox)}">${k.svg}${k.marken.map((m) => `<g class="marke markiert"><circle cx="${m.x}" cy="${m.y}" r="13"/><text x="${m.x}" y="${m.y + 5}" text-anchor="middle">${m.nr}</text></g>`).join("")}</svg></figure><ol class="legende">${k.marken.slice().sort((a, b) => a.nr - b.nr).map((m) => `<li value="${m.nr}">${esc(m.begriff)}</li>`).join("")}</ol>${k.merk ? `<p class="merk">🧠 ${esc(k.merk)}</p>` : ""}</div>`;
-      }
-      if (L.FIG && L.FIG.MODI[k.typ]) {
-        const t = L.makeTask(f, k.id, L.modi(k)[0], 7), bild = t.loesungBild || (t.art === "gitter" ? L.FIG.gitterSvg(t, null, { loesung: true }) : t.bild);
-        return `<div class="lernkarte"><b>${esc(k.titel)}</b><p class="leise">Beispiel: ${esc([t.frage, t.text].filter(Boolean).join(" "))}</p>${bild ? `<figure class="fig geo-fig">${bild}</figure>` : ""}<p>${esc(t.erklaerung)}</p></div>`;
-      }
-      return "";
-    }
     return `${kopf("Lernkarten", true)}<main class="liste">
       <nav class="reiter">${f.themen.map((x) => `<button class="${x === th ? "aktiv" : ""}" data-act="karten-thema" data-arg="${esc(x.id)}">${esc(x.icon || "")} ${esc(x.name)}</button>`).join("")}</nav>
       ${warumBox(th)}
@@ -1508,6 +1593,17 @@
   }
 
   // ================= Eltern-Übersicht =================
+  // Gesprächsstoff aus den Themen der letzten 7 Tage: Erklären festigt mehr als noch einmal lesen
+  function elternFragen() {
+    const out = [];
+    for (const f of FAECHER) for (const th of f.themen) {
+      if (!th.warum) continue;
+      const last = L.fachTeile(f).filter((t) => t.thema === th.id).map((t) => L.teilStand(S, f.id, t.id).last || "").sort().pop();
+      if (last && L.tageBis(last, heute()) < 7) out.push({ last, w: th.warum });
+    }
+    out.sort((a, b) => b.last.localeCompare(a.last));
+    return out.length ? `<h2>Fragen fürs Abendessen</h2><p class="leise klein">Lass es dir erklären, ohne App. Wer erklärt, merkt es sich besser.</p><ul>${out.slice(0, 3).map((x) => `<li><b>${esc(x.w.frage)}</b><br><span class="leise">${esc(x.w.text)}</span></li>`).join("")}</ul>` : "";
+  }
   function eltern() {
     const f = fach();
     const reiter = ui.reiter || "fortschritt";
@@ -1520,7 +1616,8 @@
       const missionen = Object.values(S.tage).filter((x) => x.mission).length;
       inhalt = `${f.camp ? elternKlausur(f) : ""}<h2>Bereitschaft je Thema</h2>
         ${f.themen.map((th) => { const b = L.bereitschaft(S, f, th.id); return `<div class="ergebnis"><span>${esc(th.name)}</span><span class="balken"><i style="width:${b}%"></i></span><b>${b} %</b></div>`; }).join("")}
-        <p class="leise klein">100 % heißt: jeder Lernteil wurde mehrmals hintereinander auf Anhieb richtig gelöst.</p>
+        <p class="leise klein">100 % heißt: jeder Lernteil wurde an mindestens drei verschiedenen Tagen auf Anhieb richtig gelöst. An einem einzigen Tag geht es höchstens bis 50 %.</p>
+        ${elternFragen()}
         <h2>Was noch wackelt</h2>
         ${wack.length ? `<ul class="wackel">${wack.map((t) => `<li>${esc(t.name)} <span class="leise">(${esc(themaName(f, t.thema))})</span></li>`).join("")}</ul>` : `<p class="leise">Gerade nichts. Prima!</p>`}
         <h2>Übungszeit der letzten 7 Tage</h2>
@@ -1611,6 +1708,7 @@
       case "start": h = start(); break;
       case "etappe-start": h = etappeStart(); break;
       case "runde": h = runde(); break;
+      case "neu": h = neuSeite(); break;
       case "etappe-ende": h = etappeEnde(); break;
       case "bewegung": h = bewegung(); break;
       case "mission-ende": h = rundeEnde(true); break;
@@ -1719,7 +1817,14 @@
       case "camp-training": { const f = campFach(); S.fach = f.id; const neu = L.fachTeile(f).some((t) => t.thema === arg && L.teilStand(S, f.id, t.id).n === 0); return starteRunde("training", [{ titel: "Training", art: neu ? "neu" : "mix", themen: [arg], fach: f.id }], "Training: " + themaName(f, arg)); }
       case "check-los": { const f = campFach(); S.fach = f.id; return pruefungStarten(f, arg); }
       case "truhe": { const f = campFach(), lv = level(), r = L.campTruhe(S, f, heute()); if (!r) return; speichern(); ui = { ansicht: "camp", truhe: r }; pruefeLevelUp(lv); render(); window.scrollTo(0, 0); konfetti(); ton(12); return; }
-      case "etappe-los": if (bereiteEtappe()) naechsteAufgabe(); return;
+      case "etappe-los": {
+        if (!bereiteEtappe()) return;
+        ui.runde.neu = neueKarten(ui.runde);
+        if (!ui.runde.neu.length) return naechsteAufgabe();
+        ui.ansicht = "neu"; render(); window.scrollTo(0, 0); return;
+      }
+      case "neu-los": naechsteAufgabe(); window.scrollTo(0, 0); return;
+      case "geraten": if (R && R.status === "richtig" && !R.geraten && L.geraten(S, rf().id, R.task.teil)) { R.geraten = true; const x = (R.log || [])[R.log.length - 1]; if (x) x.ok = false; speichern(); render(); } return;
       case "naechste-etappe": clearInterval(pauseTimer); R.nr++; ui = { ansicht: "etappe-start", runde: R }; render(); return;
       case "bewegung": starteBewegung(); return;
       case "pause-runde": zeitBuchen(); speichern(); gehe("start"); return;

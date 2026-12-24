@@ -39,6 +39,8 @@ jobs:
         run: npx playwright install --with-deps chromium
       - name: Ablauf wie ein Kind (Mission, Tier, Probe, Eltern, Sicherung)
         run: node tools/e2e.mjs
+      - name: Neues zeigen, Verwechslungen erklären, Rückblick
+        run: node tools/e2e-lernen.mjs
       - name: Klausur-Camp (Stationen, Zeichnen, Probe-Klassenarbeit)
         run: node tools/e2e-camp.mjs
       - name: Spielstand nie verlieren

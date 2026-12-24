@@ -2,7 +2,7 @@
 // Zeichenaufgaben auf Papier mit Selbst-Check, Probe-Klassenarbeit mit Pause, Punkten und Korrektur, Schatztruhe, Eltern-Ampel.
 // Aufruf: node tools/e2e-camp.mjs [ordner-für-screenshots]
 import fs from "node:fs";
-import { oeffne, einrichten, aufgabe, ansicht, stand, loese, falsch, spieleEtappe, langDruecken, levelUpZu, tippeGitter, korrigiere, pruefer, ohneIosKlick, HANDY } from "./helfer.mjs";
+import { oeffne, einrichten, aufgabe, ansicht, stand, loese, falsch, spieleEtappe, langDruecken, levelUpZu, tippeGitter, korrigiere, pruefer, ohneIosKlick, HANDY, etappeLos } from "./helfer.mjs";
 
 const bilder = process.argv[2];
 if (bilder) fs.mkdirSync(bilder, { recursive: true });
@@ -39,7 +39,7 @@ await page.click("[data-act=erkl-fertig]");
 ok((await ansicht(page)) === "station", "zurück zur Station");
 await page.click("[data-act=camp-training]");
 ok((await page.textContent("main")).includes("Klausur-Bonus"), "Hinweis auf doppelte Münzen");
-await page.click("[data-act=etappe-los]");
+await etappeLos(page);
 // Zeichnen im Gitter: setzen, wegnehmen, falsch, richtig
 await setze("f-spiegel-gerade", "spiegel-figur", 4); await loese(page); await page.click("[data-act=weiter]");
 let t = await aufgabe(page), m = (await stand(page)).muenzen;
